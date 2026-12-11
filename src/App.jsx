@@ -369,7 +369,7 @@ export default function App() {
   const canEditMember = (member) => {
     if (!member) return false;
     if (isGrandparentRole(member.relation)) return isFamilyCreator;
-    return member.id === loggedInMemberId || isFamilyCreator;
+    return member.id === loggedInMemberId;
   };
 
   const handleFamilyRegistrationSubmit = async (e) => {
@@ -409,7 +409,14 @@ export default function App() {
         .eq('id', currentUser.id);
     }
 
-    const newFamilyEntry = { tag: newTag, name: famRegName.trim(), secretHash, avatarUrl: familyAvatarUrl };
+    const creatorIdentifier = currentUser.id || currentUser.username;
+    const newFamilyEntry = {
+      tag: newTag,
+      name: famRegName.trim(),
+      secretHash,
+      avatarUrl: familyAvatarUrl,
+      creatorUserId: creatorIdentifier
+    };
     const updatedFamilies = [newFamilyEntry, ...registeredFamilies];
     saveFamiliesList(updatedFamilies);
     setSecretKeyInput(famRegSecretKey.trim());
@@ -418,6 +425,7 @@ export default function App() {
     setFamilyName(famRegName.trim());
     setFamilyAvatarUrl(familyAvatarUrl);
     setActiveFamilyTag(newTag);
+    setIsFamilyCreator(true);
     setRegForm((prev) => ({ ...prev, family_tag: newTag }));
     setCurrentUser({ ...currentUser, family_name: famRegName.trim(), secret_key_hash: secretHash, security_hint: secretHash });
     setFamRegName('');
@@ -519,11 +527,16 @@ export default function App() {
       return setVaultError('Please enter the Family Secret Key!');
     }
 
+    const activeAccountId = currentUser.id || currentUser.username;
+    const creatorCheck = matchedFamObj?.creatorUserId
+      ? matchedFamObj.creatorUserId === activeAccountId
+      : Boolean(currentUser.secret_key_hash);
+
     persistVaultCredentials(cleanedCode, secretKeyInput.trim(), matchedMember.full_name, memberFamTag);
     setActiveFamilyTag(memberFamTag);
     setFamilyName(matchedFamObj?.name || currentUser.family_name || 'Our Beloved Family');
     setFamilyAvatarUrl(matchedFamObj?.avatarUrl || '');
-    setIsFamilyCreator(true);
+    setIsFamilyCreator(creatorCheck);
     setLoggedInMemberId(matchedMember.id);
     setIsAuthorized(true);
     setVaultError('');

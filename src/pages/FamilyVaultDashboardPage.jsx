@@ -69,6 +69,7 @@ export default function FamilyVaultDashboardPage({
 
   const handleSaveFamilyHeader = async (e) => {
     e.preventDefault();
+    if (!isFamilyCreator) return;
     const cleanedName = draftFamilyName.trim();
     if (!cleanedName) return;
 
@@ -500,7 +501,7 @@ export default function FamilyVaultDashboardPage({
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '16px' }}>
           {regularMembers.map((m) => {
-            const isOwn = m.id === loggedInMemberId || isFamilyCreator;
+            const isOwn = m.id === loggedInMemberId;
             return (
               <div
                 key={m.id}
