@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, Send, CheckCircle2 } from 'lucide-react';
 
 export default function Footer({ onNavigateSection }) {
-  const [supportModal, setSupportModal] = useState(null); // 'contact' | 'report' | 'privacy_concern' | null
+  const [supportModal, setSupportModal] = useState(null);
   const [senderEmail, setSenderEmail] = useState('');
   const [supportMessage, setSupportMessage] = useState('');
   const [supportSubmitted, setSupportSubmitted] = useState(false);
@@ -30,8 +30,9 @@ export default function Footer({ onNavigateSection }) {
     background: 'none',
     border: 'none',
     padding: 0,
-    color: '#94a3b8',
+    color: '#4c5b3e',
     fontSize: '13.5px',
+    fontWeight: '500',
     cursor: 'pointer',
     textAlign: 'left',
     lineHeight: '1.5',
@@ -42,7 +43,7 @@ export default function Footer({ onNavigateSection }) {
     margin: '0 0 12px 0',
     fontSize: '14px',
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#1c2414',
     textAlign: 'left'
   };
 
@@ -72,10 +73,11 @@ export default function Footer({ onNavigateSection }) {
       <footer
         style={{
           marginTop: '48px',
-          paddingTop: '28px',
-          paddingBottom: '12px',
-          borderTop: '1px solid #1e293b',
-          color: '#cbd5e1',
+          padding: '26px 24px 18px 24px',
+          backgroundColor: '#ffffff',
+          border: '1px solid #d5dec8',
+          borderRadius: '16px',
+          color: '#2d3822',
           textAlign: 'left'
         }}
       >
@@ -84,7 +86,7 @@ export default function Footer({ onNavigateSection }) {
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
             gap: '24px',
-            marginBottom: '24px'
+            marginBottom: '22px'
           }}
         >
           <div>
@@ -92,7 +94,7 @@ export default function Footer({ onNavigateSection }) {
               style={{
                 fontSize: '18px',
                 fontWeight: '800',
-                color: '#f8fafc',
+                color: '#4c6228',
                 marginBottom: '8px',
                 letterSpacing: '0.3px'
               }}
@@ -103,7 +105,7 @@ export default function Footer({ onNavigateSection }) {
               style={{
                 margin: 0,
                 fontSize: '13.5px',
-                color: '#94a3b8',
+                color: '#526044',
                 lineHeight: '1.6'
               }}
             >
@@ -118,8 +120,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => onNavigateSection?.('about')}
                 >
                   About Us
@@ -129,8 +131,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => onNavigateSection?.('mission')}
                 >
                   Our Mission
@@ -140,8 +142,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => onNavigateSection?.('concern')}
                 >
                   Family Concern
@@ -157,8 +159,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => onNavigateSection?.('privacy')}
                 >
                   Privacy Policy
@@ -168,8 +170,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => onNavigateSection?.('terms')}
                 >
                   Terms &amp; Conditions
@@ -179,8 +181,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => onNavigateSection?.('cookie_policy')}
                 >
                   Cookie Policy
@@ -196,8 +198,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => openModal('contact')}
                 >
                   Contact Us
@@ -207,8 +209,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => openModal('report')}
                 >
                   Report a Problem
@@ -218,8 +220,8 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="button"
                   style={linkBtnStyle}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#556b2f')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#4c5b3e')}
                   onClick={() => openModal('privacy_concern')}
                 >
                   Privacy Concerns
@@ -231,19 +233,19 @@ export default function Footer({ onNavigateSection }) {
 
         <div
           style={{
-            borderTop: '1px solid #1e293b',
-            paddingTop: '16px',
+            borderTop: '1px solid #e3ead8',
+            paddingTop: '14px',
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '8px',
             fontSize: '12.5px',
-            color: '#64748b'
+            color: '#617052'
           }}
         >
           <span>© 2026 Family Vault. All rights reserved.</span>
-          <span>support@familyvault.app</span>
+          <span style={{ color: '#4c6228', fontWeight: '600' }}>support@familyvault.app</span>
         </div>
       </footer>
 
@@ -253,7 +255,7 @@ export default function Footer({ onNavigateSection }) {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(2, 6, 23, 0.78)',
+            backgroundColor: 'rgba(28, 36, 20, 0.55)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -266,19 +268,20 @@ export default function Footer({ onNavigateSection }) {
             style={{
               width: '100%',
               maxWidth: '440px',
-              backgroundColor: '#1e293b',
-              border: '1px solid #334155',
+              backgroundColor: '#ffffff',
+              border: '1px solid #cbd5be',
               borderRadius: '14px',
               padding: '22px',
-              textAlign: 'left'
+              textAlign: 'left',
+              boxShadow: '0 10px 28px rgba(28, 36, 20, 0.18)'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', color: '#f8fafc' }}>{modalTitleMap[supportModal]}</h3>
+              <h3 style={{ margin: 0, fontSize: '17px', color: '#1c2414' }}>{modalTitleMap[supportModal]}</h3>
               <button
                 type="button"
                 onClick={() => setSupportModal(null)}
-                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: '#526044', cursor: 'pointer' }}
               >
                 <X size={18} />
               </button>
@@ -287,18 +290,19 @@ export default function Footer({ onNavigateSection }) {
             {supportSubmitted ? (
               <div
                 style={{
-                  backgroundColor: '#064e3b',
-                  border: '1px solid #10b981',
-                  color: '#a7f3d0',
+                  backgroundColor: '#eef3e6',
+                  border: '1px solid #556b2f',
+                  color: '#2f3e19',
                   padding: '14px',
                   borderRadius: '10px',
                   fontSize: '13.5px',
+                  fontWeight: '600',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px'
                 }}
               >
-                <CheckCircle2 size={18} /> Thank you! Your message has been received.
+                <CheckCircle2 size={18} color="#556b2f" /> Thank you! Your message has been received.
               </div>
             ) : (
               <form onSubmit={handleSupportSubmit} style={{ display: 'grid', gap: '12px' }}>
@@ -312,9 +316,9 @@ export default function Footer({ onNavigateSection }) {
                     boxSizing: 'border-box',
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #334155',
-                    color: '#f8fafc',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #b8c6a6',
+                    color: '#1c2414',
                     fontSize: '13.5px'
                   }}
                 />
@@ -329,9 +333,9 @@ export default function Footer({ onNavigateSection }) {
                     boxSizing: 'border-box',
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #334155',
-                    color: '#f8fafc',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #b8c6a6',
+                    color: '#1c2414',
                     fontSize: '13.5px',
                     resize: 'vertical'
                   }}
@@ -339,7 +343,7 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="submit"
                   style={{
-                    backgroundColor: '#0284c7',
+                    backgroundColor: '#556b2f',
                     color: '#ffffff',
                     border: 'none',
                     padding: '10px 16px',

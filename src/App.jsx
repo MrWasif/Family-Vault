@@ -1057,12 +1057,17 @@ export default function App() {
     <>
       <style>{`
         .fv-legal-card {
-          background-color: #1e293b;
-          border: 1px solid #334155;
+          background-color: #ffffff;
+          border: 1px solid #d5dec8;
           border-radius: 16px;
           padding: 28px 32px;
           line-height: 1.7;
           text-align: left;
+          color: #1c2414;
+          box-shadow: 0 2px 10px rgba(63, 81, 34, 0.06);
+        }
+        .fv-legal-card p {
+          color: #2d3822;
         }
         .fv-legal-card ul {
           margin: 10px 0 18px 0;
@@ -1073,7 +1078,7 @@ export default function App() {
         .fv-legal-card li {
           margin-bottom: 8px;
           text-align: left;
-          color: #cbd5e1;
+          color: #2d3822;
         }
         @media (max-width: 768px) {
           .fv-shell {
@@ -1083,7 +1088,7 @@ export default function App() {
             width: 100% !important;
             min-width: 100% !important;
             border-right: none !important;
-            border-bottom: 1px solid #1e293b !important;
+            border-bottom: 1px solid #d5dec8 !important;
             padding: 16px !important;
           }
           .fv-main {
@@ -1101,8 +1106,8 @@ export default function App() {
         style={{
           display: 'flex',
           minHeight: '100vh',
-          backgroundColor: '#0b0f19',
-          color: '#f1f5f9',
+          backgroundColor: '#f8faf5',
+          color: '#1c2414',
           fontFamily: 'system-ui, sans-serif'
         }}
       >
@@ -1161,12 +1166,12 @@ export default function App() {
         >
           <div style={{ flex: 1 }}>
             {reminders.length > 0 && activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
-              <div style={{ backgroundColor: '#172554', border: '1px solid #2563eb', borderRadius: '12px', padding: '14px 18px', marginBottom: '22px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#60a5fa', fontWeight: '700', fontSize: '14px', marginBottom: '6px' }}>
+              <div style={{ backgroundColor: '#eef3e6', border: '1px solid #556b2f', borderRadius: '12px', padding: '14px 18px', marginBottom: '22px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#3f5122', fontWeight: '700', fontSize: '14px', marginBottom: '6px' }}>
                   <Bell size={16} /> Upcoming Reminders (Next 7 Days)
                 </div>
                 {reminders.map((r) => (
-                  <div key={r.id} style={{ fontSize: '13px', color: '#e2e8f0' }}>
+                  <div key={r.id} style={{ fontSize: '13px', color: '#1c2414' }}>
                     • <strong>{r.name}</strong> — {r.type} ({r.daysLeft === 0 ? 'Today!' : `In ${r.daysLeft} day(s)`})
                   </div>
                 ))}
@@ -1174,17 +1179,17 @@ export default function App() {
             )}
 
             {isAuthorized && isFamilyCreator && showKeyModal && (
-              <div style={{ backgroundColor: '#1e293b', border: '1px solid #fbbf24', borderRadius: '12px', padding: '18px', marginBottom: '22px' }}>
+              <div style={{ backgroundColor: '#ffffff', border: '1px solid #556b2f', borderRadius: '12px', padding: '18px', marginBottom: '22px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <h4 style={{ margin: 0, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h4 style={{ margin: 0, color: '#3f5122', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <KeyRound size={17} /> Change 5-Character Family Secret Key
                   </h4>
-                  <button onClick={() => setShowKeyModal(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={18} /></button>
+                  <button onClick={() => setShowKeyModal(false)} style={{ background: 'none', border: 'none', color: '#526044', cursor: 'pointer' }}><X size={18} /></button>
                 </div>
                 <form onSubmit={handleUpdateSecretKey} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  <input maxLength={5} type="password" autoComplete="new-password" placeholder="New 5-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#fff' }} />
-                  <button type="submit" style={{ backgroundColor: '#f59e0b', color: '#0f172a', border: 'none', padding: '9px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>Save</button>
-                  {keySavedMsg && <span style={{ color: '#34d399', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px' }}><Check size={16} /> Updated!</span>}
+                  <input maxLength={5} type="password" autoComplete="new-password" placeholder="New 5-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #b8c6a6', backgroundColor: '#ffffff', color: '#1c2414' }} />
+                  <button type="submit" style={{ backgroundColor: '#556b2f', color: '#ffffff', border: 'none', padding: '9px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>Save</button>
+                  {keySavedMsg && <span style={{ color: '#3f5122', fontSize: '13px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}><Check size={16} /> Updated!</span>}
                 </form>
               </div>
             )}
@@ -1285,32 +1290,32 @@ export default function App() {
 
             {isAuthorized && isFamilyCreator && viewMode === 'add_grandparent' && (
               <div style={{ maxWidth: '720px', margin: '0 auto' }}>
-                <div style={{ background: 'linear-gradient(145deg, #291d06 0%, #1e293b 100%)', border: '2px solid #fbbf24', borderRadius: '16px', padding: '26px' }}>
-                  <h2 style={{ margin: '0 0 16px 0', fontSize: '22px', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Crown size={22} /> Add {grandparentRolePreset} Profile
+                <div style={{ background: 'linear-gradient(145deg, #f8faf3 0%, #ffffff 100%)', border: '2px solid #6b8e23', borderRadius: '16px', padding: '26px' }}>
+                  <h2 style={{ margin: '0 0 16px 0', fontSize: '22px', color: '#3f5122', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Crown size={22} color="#556b2f" /> Add {grandparentRolePreset} Profile
                   </h2>
 
                   <form onSubmit={handleCreateGrandparent} style={{ display: 'grid', gap: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '12px', borderRadius: '10px', border: '1px solid #d97706' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#f3f6ed', padding: '12px', borderRadius: '10px', border: '1px solid #b8c6a6' }}>
                       {avatarFile ? (
-                        <img src={URL.createObjectURL(avatarFile)} alt="Preview" style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }} />
+                        <img src={URL.createObjectURL(avatarFile)} alt="Preview" style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #556b2f' }} />
                       ) : (
-                        <div style={{ width: '58px', height: '58px', borderRadius: '50%', backgroundColor: '#451a03', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Camera size={24} color="#fbbf24" /></div>
+                        <div style={{ width: '58px', height: '58px', borderRadius: '50%', backgroundColor: '#e2ead6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Camera size={24} color="#556b2f" /></div>
                       )}
-                      <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files[0])} style={{ fontSize: '12px', color: '#fde68a' }} />
+                      <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files[0])} style={{ fontSize: '12px', color: '#2d3822' }} />
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                      <input required placeholder={`${grandparentRolePreset} Name`} value={memberForm.full_name} onChange={(e) => setMemberForm({ ...memberForm, full_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
-                      <input type="date" value={memberForm.birth_date} onChange={(e) => setMemberForm({ ...memberForm, birth_date: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
+                      <input required placeholder={`${grandparentRolePreset} Name`} value={memberForm.full_name} onChange={(e) => setMemberForm({ ...memberForm, full_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #b8c6a6', color: '#1c2414' }} />
+                      <input type="date" value={memberForm.birth_date} onChange={(e) => setMemberForm({ ...memberForm, birth_date: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #b8c6a6', color: '#1c2414' }} />
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                      <input placeholder="Father's Name" value={memberForm.father_name} onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
-                      <input placeholder="Mother's Name" value={memberForm.mother_name} onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
+                      <input placeholder="Father's Name" value={memberForm.father_name} onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #b8c6a6', color: '#1c2414' }} />
+                      <input placeholder="Mother's Name" value={memberForm.mother_name} onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #b8c6a6', color: '#1c2414' }} />
                     </div>
 
-                    <button disabled={savingMember} type="submit" style={{ backgroundColor: '#fbbf24', color: '#291d06', border: 'none', padding: '12px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer' }}>
+                    <button disabled={savingMember} type="submit" style={{ backgroundColor: '#556b2f', color: '#ffffff', border: 'none', padding: '12px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer' }}>
                       {savingMember ? 'Saving...' : `Save ${grandparentRolePreset} Profile`}
                     </button>
                   </form>
@@ -1362,7 +1367,7 @@ export default function App() {
 
             {activeSection === 'about' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#38bdf8' }}>About Family Vault</h2>
+                <h2 style={{ marginTop: 0, color: '#4c6228' }}>About Family Vault</h2>
                 <p>
                   <strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with secret-key access control and strict family isolation.
                 </p>
@@ -1371,7 +1376,7 @@ export default function App() {
 
             {activeSection === 'mission' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Mission</h2>
+                <h2 style={{ marginTop: 0, color: '#4c6228' }}>Our Mission</h2>
                 <p>
                   Our mission is to give families a calm, private, and reliable space to keep family stories and milestones together without public social clutter.
                 </p>
@@ -1380,30 +1385,30 @@ export default function App() {
 
             {activeSection === 'privacy' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#38bdf8', marginBottom: '6px' }}>Privacy Policy</h2>
-                <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '18px' }}>
+                <h2 style={{ marginTop: 0, color: '#4c6228', marginBottom: '6px' }}>Privacy Policy</h2>
+                <div style={{ fontSize: '12.5px', color: '#5c6b4d', marginBottom: '18px' }}>
                   Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
                 </div>
 
-                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '12px' }}>1. Information We Collect</h3>
+                <h3 style={{ color: '#1c2414', fontSize: '16px', marginTop: '12px' }}>1. Information We Collect</h3>
                 <ul>
                   <li><strong>Account &amp; Profile Details:</strong> Full name, username/identifier, relation, birth or special dates, favourite colour/food/dress, and profile or family photos you add.</li>
                   <li><strong>Vault &amp; Memory Content:</strong> Family names, generated member IDs, and photos or videos uploaded to memories.</li>
                   <li><strong>Local Browser Data:</strong> Session state and saved vault login details stored locally in your browser.</li>
                 </ul>
 
-                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '14px' }}>2. Why We Collect It</h3>
+                <h3 style={{ color: '#1c2414', fontSize: '16px', marginTop: '14px' }}>2. Why We Collect It</h3>
                 <ul>
                   <li>To run family vaults, verify family access, display profiles to authorized family members (or public directory entries only when marked public), and show upcoming reminders.</li>
                 </ul>
 
-                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '14px' }}>3. Where Data Is Stored &amp; Who Can See It</h3>
+                <h3 style={{ color: '#1c2414', fontSize: '16px', marginTop: '14px' }}>3. Where Data Is Stored &amp; Who Can See It</h3>
                 <ul>
                   <li><strong>Database &amp; Media Storage (Supabase):</strong> Records and uploaded media are stored on Supabase with Row Level Security (RLS) enabled.</li>
                   <li><strong>Access Scope:</strong> Private family data is restricted to members of that family; only profiles explicitly toggled as public appear in the public feed.</li>
                 </ul>
 
-                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '14px' }}>4. Data Deletion &amp; Contact</h3>
+                <h3 style={{ color: '#1c2414', fontSize: '16px', marginTop: '14px' }}>4. Data Deletion &amp; Contact</h3>
                 <ul>
                   <li>You can edit your profile details or email <strong>support@familyvault.app</strong> to request data deletion or raise a privacy concern.</li>
                 </ul>
@@ -1412,8 +1417,8 @@ export default function App() {
 
             {activeSection === 'terms' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#38bdf8', marginBottom: '6px' }}>Terms and Conditions</h2>
-                <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '18px' }}>
+                <h2 style={{ marginTop: 0, color: '#4c6228', marginBottom: '6px' }}>Terms and Conditions</h2>
+                <div style={{ fontSize: '12.5px', color: '#5c6b4d', marginBottom: '18px' }}>
                   Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
                 </div>
 
@@ -1427,7 +1432,7 @@ export default function App() {
 
             {activeSection === 'concern' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern &amp; Safety Promise</h2>
+                <h2 style={{ marginTop: 0, color: '#4c6228' }}>Our Family Concern &amp; Safety Promise</h2>
                 <p>
                   Your family data and Secret Keys remain protected—secret keys are hashed before storage and cannot be recovered by administrators, so keep a backup of your key and contact <strong>support@familyvault.app</strong> if you need assistance.
                 </p>
@@ -1436,8 +1441,8 @@ export default function App() {
 
             {activeSection === 'cookie_policy' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#38bdf8', marginBottom: '6px' }}>Cookie Policy</h2>
-                <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '18px' }}>
+                <h2 style={{ marginTop: 0, color: '#4c6228', marginBottom: '6px' }}>Cookie Policy</h2>
+                <div style={{ fontSize: '12.5px', color: '#5c6b4d', marginBottom: '18px' }}>
                   Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
                 </div>
                 <p>
