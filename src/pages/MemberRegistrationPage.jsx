@@ -1,5 +1,5 @@
-import React from 'react';
-import { Camera, CheckCircle2, Copy } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Camera, Copy, Check, Mail, UserPlus, AlertCircle } from 'lucide-react';
 
 export default function MemberRegistrationPage({
   congratsData,
@@ -16,186 +16,421 @@ export default function MemberRegistrationPage({
   setRegAvatarFile,
   registering
 }) {
-  const selectedTag = regForm.family_tag || activeFamilyTag || (registeredFamilies[0]?.tag || '');
+  const fileInputRef = useRef(null);
+  const [gmailSavedMsg, setGmailSavedMsg] = useState(false);
 
-  return (
-    <div style={{ maxWidth: '620px', margin: '0 auto' }}>
-      {congratsData ? (
-        <div style={{ background: 'linear-gradient(145deg, #064e3b 0%, #0f172a 100%)', border: '2px solid #10b981', borderRadius: '18px', padding: '32px 26px', textAlign: 'center' }}>
-          <CheckCircle2 size={44} color="#34d399" style={{ marginBottom: '12px' }} />
-          <h2 style={{ margin: '0 0 8px 0', fontSize: '25px', fontWeight: '800', color: '#ecfdf5' }}>
-            Congratulations, {congratsData.name}!
-          </h2>
-          <p style={{ margin: '0 auto 18px auto', maxWidth: '440px', fontSize: '14px', color: '#d1fae5' }}>
-            Your member registration is complete! Save your personal <strong>Member ID</strong> below:
-          </p>
+  const handlePhotoSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setRegAvatarFile?.(file);
+    }
+  };
 
-          <div style={{ backgroundColor: '#022c22', border: '1px dashed #fbbf24', borderRadius: '12px', padding: '16px', maxWidth: '340px', margin: '0 auto 20px auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+  const buildGmailSaveText = (data) => {
+    return [
+      'Family Vault - New Member ID Details',
+      `Family Name: ${data.familyName || 'Family Vault'}`,
+      `Name: ${data.name}${data.username ? ` (@${data.username})` : ''}`,
+      `Member ID: ${data.memberCode}`,
+      data.secretKey ? `Family Secret Key: ${data.secretKey}` : null
+    ]
+      .filter(Boolean)
+      .join('\n');
+  };
+
+  const handleSaveToGmail = async (data) => {
+    const textBody = buildGmailSaveText(data);
+    try {
+      await navigator.clipboard.writeText(textBody);
+      setCopied?.(true);
+    } catch {
+      // ignore clipboard restriction
+    }
+
+    const subject = encodeURIComponent(`Family Vault Member ID: ${data.memberCode}`);
+    const body = encodeURIComponent(textBody);
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${subject}&body=${body}`;
+    window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+    setGmailSavedMsg(true);
+  };
+
+  if (congratsData) {
+    return (
+      <div style={{ maxWidth: '640px', margin: '0 auto' }}>
+        <div
+          style={{
+            background: 'linear-gradient(145deg, #064e3b 0%, #0f172a 100%)',
+            border: '2px solid #10b981',
+            borderRadius: '18px',
+            padding: '28px',
+            display: 'grid',
+            gap: '16px'
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '12px', fontWeight: '700', color: '#34d399', marginBottom: '4px' }}>
+              REGISTRATION SUCCESSFUL
+            </div>
+            <h2 style={{ margin: 0, fontSize: '23px', color: '#ffffff' }}>
+              Welcome, {congratsData.name}!
+            </h2>
+            <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#cbd5e1' }}>
+              Save your personal Member ID to enter your family vault anytime.
+            </p>
+          </div>
+
+          <div
+            style={{
+              backgroundColor: '#020617',
+              border: '1px solid #10b981',
+              borderRadius: '12px',
+              padding: '16px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              flexWrap: 'wrap'
+            }}
+          >
             <div>
-              <div style={{ fontSize: '11px', color: '#6ee7b7', textTransform: 'uppercase' }}>Your Member ID</div>
-              <div style={{ fontFamily: 'monospace', fontSize: '26px', fontWeight: '800', color: '#fbbf24', letterSpacing: '2px' }}>
+              <div style={{ fontSize: '11.5px', color: '#94a3b8' }}>Your Unique Member ID</div>
+              <div style={{ fontSize: '22px', fontWeight: '800', color: '#34d399', letterSpacing: '1px' }}>
                 {congratsData.memberCode}
               </div>
             </div>
+
             <button
               type="button"
               onClick={() => {
                 navigator.clipboard?.writeText(congratsData.memberCode);
-                setCopied(true);
+                setCopied?.(true);
               }}
-              style={{ backgroundColor: '#065f46', border: '1px solid #34d399', color: '#ecfdf5', padding: '7px 11px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '700' }}
+              style={{
+                backgroundColor: '#1e293b',
+                border: '1px solid #34d399',
+                color: '#34d399',
+                padding: '8px 14px',
+                borderRadius: '8px',
+                fontSize: '12.5px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
             >
-              <Copy size={14} /> {copied ? 'Copied!' : 'Copy'}
+              {copied ? <Check size={15} /> : <Copy size={15} />}
+              {copied ? 'Copied' : 'Copy ID'}
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onResetCongrats}
-            style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '11px 22px', borderRadius: '10px', fontSize: '14px', fontWeight: '700', cursor: 'pointer' }}
-          >
-            Go to Enter Your Family
-          </button>
-        </div>
-      ) : (
-        <div style={{ backgroundColor: '#1e293b', border: '1px solid #10b981', borderRadius: '16px', padding: '28px' }}>
-          <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#34d399' }}>Member Registration</h2>
-          <p style={{ margin: '0 0 18px 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-            Select your registered <strong>Family</strong> (or enter Family Tag/Name) and fill in your details to join the family smoothly.
-          </p>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => handleSaveToGmail(congratsData)}
+              style={{
+                backgroundColor: '#ea4335',
+                color: '#ffffff',
+                border: 'none',
+                padding: '11px 16px',
+                borderRadius: '10px',
+                fontSize: '13.5px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px'
+              }}
+            >
+              <Mail size={16} /> Save to Gmail
+            </button>
 
-          {regError && (
-            <div style={{ backgroundColor: '#450a0a', border: '1px solid #ef4444', color: '#fca5a5', padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '14px' }}>
-              {regError}
+            <button
+              type="button"
+              onClick={onResetCongrats}
+              style={{
+                backgroundColor: '#10b981',
+                color: '#064e3b',
+                border: 'none',
+                padding: '11px 18px',
+                borderRadius: '10px',
+                fontSize: '13.5px',
+                fontWeight: '800',
+                cursor: 'pointer'
+              }}
+            >
+              Continue to Enter Family
+            </button>
+          </div>
+
+          {gmailSavedMsg && (
+            <div style={{ fontSize: '12.5px', color: '#a7f3d0', fontWeight: '600' }}>
+              Member ID details copied and Gmail compose opened so you can save it in your Gmail.
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ maxWidth: '680px', margin: '0 auto' }}>
+      <div
+        style={{
+          backgroundColor: '#1e293b',
+          border: '1px solid #334155',
+          borderRadius: '16px',
+          padding: '28px'
+        }}
+      >
+        <div style={{ marginBottom: '20px' }}>
+          <div style={{ fontSize: '12px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+            <UserPlus size={15} /> New Member Setup
+          </div>
+          <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>Member Registration</h2>
+          <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#94a3b8' }}>
+            Register under your family to get a unique Member ID.
+          </p>
+        </div>
+
+        {regError && (
+          <div
+            style={{
+              backgroundColor: '#450a0a',
+              border: '1px solid #f87171',
+              color: '#fecaca',
+              padding: '12px 14px',
+              borderRadius: '10px',
+              fontSize: '13px',
+              fontWeight: '600',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <AlertCircle size={17} /> {regError}
+          </div>
+        )}
+
+        <form onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
+          {Array.isArray(registeredFamilies) && registeredFamilies.length > 0 && (
+            <div>
+              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
+                Select Registered Family:
+              </label>
+              <select
+                value={regForm.family_tag || activeFamilyTag || registeredFamilies[0]?.tag || ''}
+                onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#0f172a',
+                  border: '1px solid #334155',
+                  color: '#ffffff',
+                  fontSize: '14px'
+                }}
+              >
+                {registeredFamilies.map((fam) => (
+                  <option key={fam.tag} value={fam.tag}>
+                    {fam.name}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 
-          <form id="member-registration-form" name="member_registration" method="post" action="#" onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
-            {registeredFamilies.length > 0 ? (
-              <div>
-                <label htmlFor="fv-reg-family" style={{ fontSize: '12.5px', color: '#fbbf24', fontWeight: '700' }}>Select Registered Family *</label>
-                <select
-                  id="fv-reg-family"
-                  name="family_tag"
-                  required
-                  value={selectedTag}
-                  onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #fbbf24', color: '#fff', marginTop: '4px' }}
-                >
-                  {registeredFamilies.map((f) => (
-                    <option key={f.tag} value={f.tag}>{f.name}</option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div>
-                <label htmlFor="fv-reg-family-manual" style={{ fontSize: '12.5px', color: '#fbbf24', fontWeight: '700' }}>Family Name / Family Tag *</label>
-                <input
-                  id="fv-reg-family-manual"
-                  name="family_tag"
-                  required
-                  placeholder="e.g., hazibari_1234 or Hazibari"
-                  value={regForm.family_tag}
-                  onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #fbbf24', color: '#fff', marginTop: '4px' }}
-                />
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '12px', borderRadius: '10px', border: '1px solid #334155' }}>
-              {regAvatarFile ? (
-                <img src={URL.createObjectURL(regAvatarFile)} alt="Preview" style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }} />
-              ) : (
-                <div style={{ width: '58px', height: '58px', borderRadius: '50%', backgroundColor: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Camera size={24} color="#64748b" />
-                </div>
-              )}
-              <div>
-                <div style={{ fontSize: '12.5px', fontWeight: '600', color: '#e2e8f0', marginBottom: '4px' }}>Profile Picture:</div>
-                <input type="file" accept="image/*" onChange={(e) => setRegAvatarFile(e.target.files[0])} style={{ fontSize: '12px', color: '#cbd5e1' }} />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <label htmlFor="fv-reg-username" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Username *</label>
-                <input
-                  id="fv-reg-username"
-                  name="member_username"
-                  autoComplete="username"
-                  required
-                  placeholder="e.g., wasif_mahmud"
-                  value={regForm.username}
-                  onChange={(e) => setRegForm({ ...regForm, username: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
-                />
-              </div>
-              <div>
-                <label htmlFor="fv-reg-fullname" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Name *</label>
-                <input
-                  id="fv-reg-fullname"
-                  name="full_name"
-                  autoComplete="name"
-                  required
-                  placeholder="Enter full name"
-                  value={regForm.full_name}
-                  onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <label htmlFor="fv-reg-father" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Father&apos;s Name *</label>
-                <input
-                  id="fv-reg-father"
-                  name="father_name"
-                  required
-                  placeholder="Enter father's name"
-                  value={regForm.father_name}
-                  onChange={(e) => setRegForm({ ...regForm, father_name: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
-                />
-              </div>
-              <div>
-                <label htmlFor="fv-reg-mother" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Mother&apos;s Name *</label>
-                <input
-                  id="fv-reg-mother"
-                  name="mother_name"
-                  required
-                  placeholder="Enter mother's name"
-                  value={regForm.mother_name}
-                  onChange={(e) => setRegForm({ ...regForm, mother_name: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
-                />
-              </div>
-            </div>
-
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
-              <label htmlFor="fv-reg-dob" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Date of Birth *</label>
+              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
+                Full Name:
+              </label>
               <input
-                id="fv-reg-dob"
-                name="birth_date"
-                type="date"
-                autoComplete="bday"
+                type="text"
                 required
-                value={regForm.birth_date}
-                onChange={(e) => setRegForm({ ...regForm, birth_date: e.target.value })}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
+                placeholder="e.g., Wasif Mahmud"
+                value={regForm.full_name}
+                onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#0f172a',
+                  border: '1px solid #334155',
+                  color: '#ffffff'
+                }}
               />
             </div>
 
+            <div>
+              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
+                Username (Optional):
+              </label>
+              <input
+                type="text"
+                placeholder="e.g., wasif"
+                value={regForm.username}
+                onChange={(e) => setRegForm({ ...regForm, username: e.target.value })}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#0f172a',
+                  border: '1px solid #334155',
+                  color: '#ffffff'
+                }}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div>
+              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
+                Father&apos;s Name:
+              </label>
+              <input
+                type="text"
+                placeholder="Father's Name"
+                value={regForm.father_name}
+                onChange={(e) => setRegForm({ ...regForm, father_name: e.target.value })}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#0f172a',
+                  border: '1px solid #334155',
+                  color: '#ffffff'
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
+                Mother&apos;s Name:
+              </label>
+              <input
+                type="text"
+                placeholder="Mother's Name"
+                value={regForm.mother_name}
+                onChange={(e) => setRegForm({ ...regForm, mother_name: e.target.value })}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#0f172a',
+                  border: '1px solid #334155',
+                  color: '#ffffff'
+                }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
+              Date of Birth:
+            </label>
+            <input
+              type="date"
+              value={regForm.birth_date}
+              onChange={(e) => setRegForm({ ...regForm, birth_date: e.target.value })}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '10px 12px',
+                borderRadius: '10px',
+                backgroundColor: '#0f172a',
+                border: '1px solid #334155',
+                color: '#ffffff'
+              }}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              backgroundColor: '#0f172a',
+              padding: '12px',
+              borderRadius: '10px',
+              border: '1px solid #334155',
+              flexWrap: 'wrap'
+            }}
+          >
+            {regAvatarFile ? (
+              <img
+                src={URL.createObjectURL(regAvatarFile)}
+                alt="Preview"
+                style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #38bdf8' }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: '52px',
+                  height: '52px',
+                  borderRadius: '50%',
+                  backgroundColor: '#1e293b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Camera size={20} color="#94a3b8" />
+              </div>
+            )}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoSelect}
+              style={{ display: 'none' }}
+            />
             <button
-              disabled={registering}
-              type="submit"
-              style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '12px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', marginTop: '4px' }}
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                backgroundColor: '#1e293b',
+                border: '1px solid #38bdf8',
+                color: '#38bdf8',
+                padding: '7px 14px',
+                borderRadius: '8px',
+                fontSize: '12.5px',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
             >
-              {registering ? 'Registering...' : 'Register Member'}
+              Choose Profile Photo
             </button>
-          </form>
-        </div>
-      )}
+            <span style={{ fontSize: '12px', color: regAvatarFile ? '#34d399' : '#94a3b8' }}>
+              {regAvatarFile ? regAvatarFile.name : 'Optional photo'}
+            </span>
+          </div>
+
+          <button
+            type="submit"
+            disabled={registering}
+            style={{
+              backgroundColor: '#0284c7',
+              color: '#ffffff',
+              border: 'none',
+              padding: '12px 18px',
+              borderRadius: '10px',
+              fontSize: '14.5px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              marginTop: '4px'
+            }}
+          >
+            {registering ? 'Registering...' : 'Register Member & Get ID'}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

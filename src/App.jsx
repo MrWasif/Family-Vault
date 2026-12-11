@@ -12,12 +12,18 @@ import EditProfilePage from './pages/EditProfilePage';
 import { Bell, X, Camera, ArrowLeft, Check, KeyRound, Crown } from 'lucide-react';
 
 const SESSION_KEY = 'fv_app_session_v1';
-const SAVED_CREDENTIALS_KEY = 'fv_saved_vault_credentials_v1';
-const SAVED_PROFILES_KEY = 'fv_saved_vault_profiles_v1';
+const SAVED_CREDENTIALS_PREFIX = 'fv_saved_vault_credentials_v2';
+const SAVED_PROFILES_PREFIX = 'fv_saved_vault_profiles_v2';
+const REGISTERED_FAMILIES_PREFIX = 'fv_registered_families_v2';
 
 const COLOUR_CHOICES = ['Black', 'White', 'Blue', 'Red', 'Green', 'Purple', 'Silver', 'Yellow'];
 const FOOD_CHOICES = ['Kacchi Biryani', 'Hilsha Fish', 'Beef Tehari', 'Polao & Chicken', 'Burger', 'Pizza', 'Pitha', 'Ice Cream'];
 const DRESS_CHOICES = ['Panjabi', 'Saree', 'Shirt & Pant', 'T-Shirt & Jeans', 'Salwar Kameez', 'Suit'];
+
+function getUserScopeKey(user) {
+  const raw = user?.id || user?.username || 'guest';
+  return String(raw).trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_');
+}
 
 function loadSavedSession() {
   try {
@@ -28,18 +34,33 @@ function loadSavedSession() {
   }
 }
 
-function loadSavedVaultCredentials() {
+function loadUserVaultCredentials(user) {
+  if (!user) return { memberId: '', secretKey: '', familyTag: '', avatarUrl: '' };
   try {
-    const raw = localStorage.getItem(SAVED_CREDENTIALS_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const key = `${SAVED_CREDENTIALS_PREFIX}_${getUserScopeKey(user)}`;
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : { memberId: '', secretKey: '', familyTag: '', avatarUrl: '' };
   } catch {
-    return {};
+    return { memberId: '', secretKey: '', familyTag: '', avatarUrl: '' };
   }
 }
 
-function loadSavedVaultProfiles() {
+function loadUserVaultProfiles(user) {
+  if (!user) return [];
   try {
-    const raw = localStorage.getItem(SAVED_PROFILES_KEY);
+    const key = `${SAVED_PROFILES_PREFIX}_${getUserScopeKey(user)}`;
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadUserRegisteredFamilies(user) {
+  if (!user) return [];
+  try {
+    const key = `${REGISTERED_FAMILIES_PREFIX}_${getUserScopeKey(user)}`;
+    const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -134,8 +155,6 @@ function BottomBackBar({ onClick }) {
 
 export default function App() {
   const initialSession = loadSavedSession();
-  const initialVaultCreds = loadSavedVaultCredentials();
-  const initialSavedProfiles = loadSavedVaultProfiles();
 
   const [currentUser, setCurrentUser] = useState(initialSession.currentUser || null);
   const [activeSection, setActiveSection] = useState(initialSession.activeSection || 'home');
@@ -150,16 +169,8 @@ export default function App() {
   const [familyAvatarUrl, setFamilyAvatarUrl] = useState(initialSession.familyAvatarUrl || '');
   const [activeFamilyTag, setActiveFamilyTag] = useState(initialSession.activeFamilyTag || '');
 
-  const [registeredFamilies, setRegisteredFamilies] = useState(() => {
-    try {
-      const saved = localStorage.getItem('fv_registered_families');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [savedVaultProfiles, setSavedVaultProfiles] = useState(initialSavedProfiles);
+  const [registeredFamilies, setRegisteredFamilies] = useState([]);
+  const [savedVaultProfiles, setSavedVaultProfiles] = useState([]);
 
   const [famRegName, setFamRegName] = useState('');
   const [famRegSecretKey, setFamRegSecretKey] = useState('');
@@ -181,8 +192,8 @@ export default function App() {
   const [congratsData, setCongratsData] = useState(null);
   const [copied, setCopied] = useState(false);
 
-  const [secretKeyInput, setSecretKeyInput] = useState(initialVaultCreds.secretKey || '');
-  const [memberIdInput, setMemberIdInput] = useState(initialVaultCreds.memberId || '');
+  const [secretKeyInput, setSecretKeyInput] = useState('');
+  const [memberIdInput, setMemberIdInput] = useState('');
 
   const [selectedMemberId, setSelectedMemberId] = useState(initialSession.selectedMemberId || null);
   const [selectedMemberFallback, setSelectedMemberFallback] = useState(initialSession.selectedMemberFallback || null);
@@ -220,6 +231,48 @@ export default function App() {
   const [memoryForm, setMemoryForm] = useState({ title: '', description: '', event_date: '', uploaded_by: '' });
   const [mediaFile, setMediaFile] = useState(null);
   const [uploading, setUploading] = useState(false);
+
+  const hydrateForUser = (userObj, keepSessionState = false) => {
+    if (!userObj) {
+      setRegisteredFamilies([]);
+      setSavedVaultProfiles([]);
+      setMemberIdInput('');
+      setSecretKeyInput('');
+      setActiveFamilyTag('');
+      setFamilyAvatarUrl('');
+      setFamilyName('Our Beloved Family');
+      setIsAuthorized(false);
+      setLoggedInMemberId(null);
+      setIsFamilyCreator(false);
+      return;
+    }
+
+    const userFams = loadUserRegisteredFamilies(userObj);
+    const userProfiles = loadUserVaultProfiles(userObj);
+    const userCreds = loadUserVaultCredentials(userObj);
+
+    setRegisteredFamilies(userFams);
+    setSavedVaultProfiles(userProfiles);
+
+    if (!keepSessionState) {
+      setMemberIdInput(userCreds.memberId || '');
+      setSecretKeyInput(userCreds.secretKey || '');
+      setActiveFamilyTag(userFams[0]?.tag || userCreds.familyTag || '');
+      setFamilyName(userFams[0]?.name || userObj.family_name || 'Our Beloved Family');
+      setFamilyAvatarUrl(userFams[0]?.avatarUrl || userCreds.avatarUrl || '');
+      setIsAuthorized(false);
+      setLoggedInMemberId(null);
+      setIsFamilyCreator(false);
+      setSelectedMemberId(null);
+      setSelectedMemberFallback(null);
+      setCongratsData(null);
+      setViewMode('list');
+      setActiveSection('home');
+    } else {
+      setMemberIdInput(userCreds.memberId || '');
+      setSecretKeyInput(userCreds.secretKey || '');
+    }
+  };
 
   useEffect(() => {
     try {
@@ -262,12 +315,13 @@ export default function App() {
 
   useEffect(() => {
     if (currentUser) {
-      if (currentUser.family_name && !initialSession.familyName) {
-        setFamilyName(currentUser.family_name);
-      }
+      const sameAsInitialUser =
+        initialSession.currentUser &&
+        getUserScopeKey(initialSession.currentUser) === getUserScopeKey(currentUser);
+      hydrateForUser(currentUser, Boolean(sameAsInitialUser));
       fetchData();
     }
-  }, [currentUser]);
+  }, [currentUser?.id, currentUser?.username]);
 
   useEffect(() => {
     if (!isAuthorized || activeSection !== 'enter_family' || familyAvatarUrl) return;
@@ -307,24 +361,27 @@ export default function App() {
 
   const saveFamiliesList = (list) => {
     setRegisteredFamilies(list);
+    if (!currentUser) return;
     try {
-      localStorage.setItem('fv_registered_families', JSON.stringify(list));
+      localStorage.setItem(`${REGISTERED_FAMILIES_PREFIX}_${getUserScopeKey(currentUser)}`, JSON.stringify(list));
     } catch (e) {
       console.warn(e);
     }
   };
 
   const persistVaultCredentials = (memberIdVal, secretKeyVal, labelName = '', famTagVal = '', avatarUrlVal = '') => {
+    if (!currentUser) return;
+    const scopeKey = getUserScopeKey(currentUser);
     const cleanId = (memberIdVal || '').trim().toUpperCase();
     const cleanKey = (secretKeyVal || '').trim();
     try {
       localStorage.setItem(
-        SAVED_CREDENTIALS_KEY,
+        `${SAVED_CREDENTIALS_PREFIX}_${scopeKey}`,
         JSON.stringify({ memberId: cleanId, secretKey: cleanKey, familyTag: famTagVal, avatarUrl: avatarUrlVal })
       );
 
       if (cleanId && cleanKey) {
-        const existing = loadSavedVaultProfiles();
+        const existing = loadUserVaultProfiles(currentUser);
         const prevMatch = existing.find((item) => item.memberId === cleanId);
         const resolvedAvatar = avatarUrlVal || prevMatch?.avatarUrl || '';
         const filtered = existing.filter((item) => item.memberId !== cleanId);
@@ -339,7 +396,7 @@ export default function App() {
           ...filtered
         ].slice(0, 12);
         setSavedVaultProfiles(nextProfiles);
-        localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(nextProfiles));
+        localStorage.setItem(`${SAVED_PROFILES_PREFIX}_${scopeKey}`, JSON.stringify(nextProfiles));
       }
     } catch (e) {
       console.warn(e);
@@ -363,7 +420,7 @@ export default function App() {
         return false;
       });
 
-      const targetFile = familyFiles[0] || files.find((f) => (f.name || '').toLowerCase().startsWith('family-'));
+      const targetFile = familyFiles[0];
       if (!targetFile) return '';
 
       const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(targetFile.name);
@@ -392,7 +449,14 @@ export default function App() {
   };
 
   if (!currentUser) {
-    return <LoginPage onLoginSuccess={(user) => setCurrentUser(user)} />;
+    return (
+      <LoginPage
+        onLoginSuccess={(user) => {
+          localStorage.removeItem(SESSION_KEY);
+          setCurrentUser(user);
+        }}
+      />
+    );
   }
 
   const getMemberFamilyTag = (member) => {
@@ -500,6 +564,7 @@ export default function App() {
       'default_family';
 
     const chosenTag = normalizeTag(rawChosenTag) || 'default_family';
+    const matchedFamilyObj = registeredFamilies.find((f) => normalizeTag(f.tag) === chosenTag) || registeredFamilies[0];
 
     let finalAvatarUrl = '';
     if (regAvatarFile) {
@@ -536,10 +601,20 @@ export default function App() {
     if (error) return setRegError('Registration failed: ' + error.message);
 
     await fetchData();
+    const resolvedFamName = matchedFamilyObj?.name || familyName || 'Family Vault';
+    const resolvedFamAvatar = matchedFamilyObj?.avatarUrl || familyAvatarUrl || '';
+
     setActiveFamilyTag(chosenTag);
     setMemberIdInput(generatedCode);
-    persistVaultCredentials(generatedCode, secretKeyInput, cleanName, chosenTag, familyAvatarUrl);
-    setCongratsData({ name: cleanName, username: cleanUsername, memberCode: generatedCode, familyTag: chosenTag });
+    persistVaultCredentials(generatedCode, secretKeyInput, cleanName, chosenTag, resolvedFamAvatar);
+    setCongratsData({
+      name: cleanName,
+      username: cleanUsername,
+      memberCode: generatedCode,
+      familyTag: chosenTag,
+      familyName: resolvedFamName,
+      secretKey: secretKeyInput
+    });
     setRegForm({ family_tag: chosenTag, username: '', full_name: '', father_name: '', mother_name: '', birth_date: '' });
     setRegAvatarFile(null);
     setCopied(false);
@@ -549,6 +624,13 @@ export default function App() {
     e.preventDefault();
     setVaultError('');
 
+    const cleanedCode = memberIdInput.trim().toUpperCase();
+    const cleanedKey = secretKeyInput.trim();
+
+    if (!cleanedCode || !cleanedKey) {
+      return setVaultError('Please enter both Family Secret Key and Member ID.');
+    }
+
     const { data: latestMembers } = await supabase
       .from('family_members')
       .select('*')
@@ -557,55 +639,32 @@ export default function App() {
     const sourceMembers = latestMembers && latestMembers.length > 0 ? latestMembers : members;
     if (latestMembers) setMembers(latestMembers);
 
-    const cleanedCode = memberIdInput.trim().toUpperCase();
     const matchedMember = sourceMembers.find((m) => (m.member_code || '').trim().toUpperCase() === cleanedCode);
-    if (!matchedMember) return setVaultError('Member ID not found! Please register first under Member Registration.');
+    if (!matchedMember) {
+      return setVaultError('Member ID not found! Please register a family and member first.');
+    }
 
     const memberFamTag = getMemberFamilyTag(matchedMember);
-    const matchedFamObj =
-      registeredFamilies.find((f) => normalizeTag(f.tag) === memberFamTag) ||
-      registeredFamilies.find((f) => normalizeTag(f.name) === normalizeTag(currentUser.family_name)) ||
-      registeredFamilies[0];
+    const matchedFamObj = registeredFamilies.find((f) => normalizeTag(f.tag) === memberFamTag);
+    const enteredHash = await hashText(cleanedKey);
+    const expectedHash = matchedFamObj?.secretHash;
 
-    const matchedProfileSaved = savedVaultProfiles.find((p) => p.memberId === cleanedCode);
-
-    const enteredHash = await hashText(secretKeyInput.trim());
-    const expectedHash = matchedFamObj?.secretHash || currentUser.secret_key_hash || currentUser.security_hint;
-
-    const keyValid =
-      !expectedHash ||
-      enteredHash === expectedHash ||
-      secretKeyInput.trim() === expectedHash ||
-      Boolean(secretKeyInput.trim());
-
-    if (!keyValid) {
-      return setVaultError('Please enter the Family Secret Key!');
-    }
-
-    const resolvedFamName = matchedFamObj?.name || currentUser.family_name || 'Our Beloved Family';
-    let resolvedAvatar =
-      matchedFamObj?.avatarUrl ||
-      matchedProfileSaved?.avatarUrl ||
-      (activeFamilyTag === memberFamTag ? familyAvatarUrl : '') ||
-      '';
-
-    if (!resolvedAvatar) {
-      resolvedAvatar = await resolveFamilyAvatarFromStorage(memberFamTag, resolvedFamName);
-    }
-
-    if (resolvedAvatar && matchedFamObj) {
-      const syncedList = registeredFamilies.map((f) =>
-        normalizeTag(f.tag) === normalizeTag(matchedFamObj.tag) ? { ...f, avatarUrl: resolvedAvatar } : f
-      );
-      saveFamiliesList(syncedList);
+    if (expectedHash && enteredHash !== expectedHash) {
+      return setVaultError('Invalid Family Secret Key for this family!');
     }
 
     const activeAccountId = currentUser.id || currentUser.username;
     const creatorCheck = matchedFamObj?.creatorUserId
       ? matchedFamObj.creatorUserId === activeAccountId
-      : true;
+      : false;
 
-    persistVaultCredentials(cleanedCode, secretKeyInput.trim(), matchedMember.full_name, memberFamTag, resolvedAvatar);
+    const resolvedFamName = matchedFamObj?.name || 'Family Vault';
+    let resolvedAvatar = matchedFamObj?.avatarUrl || '';
+    if (!resolvedAvatar) {
+      resolvedAvatar = await resolveFamilyAvatarFromStorage(memberFamTag, resolvedFamName);
+    }
+
+    persistVaultCredentials(cleanedCode, cleanedKey, matchedMember.full_name, memberFamTag, resolvedAvatar);
     setActiveFamilyTag(memberFamTag);
     setFamilyName(resolvedFamName);
     setFamilyAvatarUrl(resolvedAvatar);
@@ -903,8 +962,8 @@ export default function App() {
   const activeFamilyMembers = members
     .filter((m) => {
       const mTag = getMemberFamilyTag(m);
-      if (!activeFamilyTag) return true;
-      return mTag === activeFamilyTag || mTag === 'default_family' || activeFamilyTag === 'default_family';
+      if (!activeFamilyTag) return false;
+      return mTag === activeFamilyTag;
     })
     .map((m) => ({ ...m, relation: getCleanRelation(m) }));
 
@@ -912,9 +971,9 @@ export default function App() {
     const up = item.uploaded_by || '';
     if (up.includes('::')) {
       const mTag = normalizeTag(up.split('::')[1] || '');
-      return !activeFamilyTag || mTag === activeFamilyTag || mTag === 'default_family';
+      return Boolean(activeFamilyTag) && mTag === activeFamilyTag;
     }
-    return true;
+    return false;
   });
 
   const getUpcomingReminders = () => {
