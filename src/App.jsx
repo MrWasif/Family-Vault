@@ -9,7 +9,7 @@ import EnterFamilyGatePage from './pages/EnterFamilyGatePage';
 import FamilyVaultDashboardPage from './pages/FamilyVaultDashboardPage';
 import MemberProfilePage from './pages/MemberProfilePage';
 import EditProfilePage from './pages/EditProfilePage';
-import { Bell, X, Camera, ArrowLeft, Check, KeyRound, Crown, Lock } from 'lucide-react';
+import { Bell, X, Camera, Check, KeyRound, Crown } from 'lucide-react';
 
 const SESSION_KEY = 'fv_app_session_v3';
 const SAVED_CREDENTIALS_PREFIX = 'fv_saved_vault_credentials_v4';
@@ -102,7 +102,6 @@ function parseSpecialDatesList(member) {
   return [{ date: '', description: '' }];
 }
 
-// One-way PBKDF2 hash so even DB admins cannot reverse or inspect the secret key
 async function hashSecretKeyPBKDF2(secretKey, familySalt = 'family_vault_zk_salt_2026') {
   const encoder = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.importKey(
@@ -128,7 +127,6 @@ async function hashSecretKeyPBKDF2(secretKey, familySalt = 'family_vault_zk_salt
   return `pbkdf2_sha256$${hex}`;
 }
 
-// Uniqueness fingerprint across families without exposing raw secret key
 async function computeKeyUniquenessFingerprint(secretKey) {
   return hashSecretKeyPBKDF2(secretKey, 'global_uniqueness_pepper_v1');
 }
@@ -159,20 +157,6 @@ function parseFamilyRegistryRow(row) {
     creatorUserId: row.father_name || '',
     avatarUrl: row.avatar_url || ''
   };
-}
-
-function BottomBackBar({ onClick }) {
-  return (
-    <div style={{ marginTop: '36px', paddingTop: '20px', borderTop: '1px solid #1e293b', display: 'flex', justifyContent: 'flex-start' }}>
-      <button
-        type="button"
-        onClick={onClick}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '10px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-      >
-        <ArrowLeft size={15} /> Back
-      </button>
-    </div>
-  );
 }
 
 export default function App() {
@@ -344,6 +328,28 @@ export default function App() {
     }
   }, [currentUser?.id, currentUser?.username]);
 
+  useEffect(() => {
+    if (viewMode === 'edit_profile' && selectedMemberId && members.length > 0 && !memberForm.full_name) {
+      const fresh = members.find((m) => m.id === selectedMemberId);
+      if (fresh) {
+        setSpecialDatesList(parseSpecialDatesList(fresh));
+        setMemberForm({
+          full_name: fresh.full_name || '',
+          relation: fresh.relation || `Family Member::${activeFamilyTag}`,
+          gender: fresh.gender || 'Male',
+          father_name: fresh.father_name || '',
+          mother_name: fresh.mother_name || '',
+          birth_date: fresh.birth_date || '',
+          favourite_colour: fresh.favourite_colour || '',
+          favourite_food: fresh.favourite_food || '',
+          favourite_dress: fresh.favourite_dress || '',
+          is_public: Boolean(fresh.is_public),
+          avatar_url: fresh.avatar_url || ''
+        });
+      }
+    }
+  }, [viewMode, selectedMemberId, members]);
+
   const persistVaultCredentials = (memberIdVal, secretKeyVal, labelName = '', famTagVal = '', avatarUrlVal = '') => {
     if (!currentUser) return;
     const scopeKey = getUserScopeKey(currentUser);
@@ -442,13 +448,18 @@ export default function App() {
       })
     : [];
 
-  const selectedMember =
-    isAuthorized && selectedMemberId
-      ? activeFamilyMembers.find((m) => m.id === selectedMemberId) ||
-        (selectedMemberFallback && getMemberFamilyTag(selectedMemberFallback) === activeFamilyTag
-          ? { ...selectedMemberFallback, relation: getCleanRelation(selectedMemberFallback) }
-          : null)
-      : null;
+  const publicDirectoryMembers = members
+    .filter((m) => Boolean(m.is_public))
+    .map((m) => ({ ...m, relation: getCleanRelation(m) }));
+
+  const selectedMember = selectedMemberId
+    ? (isAuthorized
+        ? activeFamilyMembers.find((m) => m.id === selectedMemberId)
+        : publicDirectoryMembers.find((m) => m.id === selectedMemberId)) ||
+      (selectedMemberFallback
+        ? { ...selectedMemberFallback, relation: getCleanRelation(selectedMemberFallback) }
+        : null)
+    : null;
 
   const canEditMember = (member) => {
     if (!isAuthorized || !member) return false;
@@ -456,7 +467,37 @@ export default function App() {
     return member.id === loggedInMemberId;
   };
 
-  // Rule: Only ONE person can create ONE family; other members cannot create or overwrite it
+  const handleGlobalBack = async () => {
+    if (viewMode === 'edit_profile') {
+      setEditSavedNotice('');
+      await fetchData();
+      setViewMode(editReturnView === 'details' ? 'details' : 'list');
+      return;
+    }
+    if (viewMode === 'details' || viewMode === 'add_grandparent') {
+      setSelectedMemberId(null);
+      setSelectedMemberFallback(null);
+      setViewMode('list');
+      return;
+    }
+    if (activeSection === 'enter_family' && isAuthorized) {
+      setIsAuthorized(false);
+      setLoggedInMemberId(null);
+      setIsFamilyCreator(false);
+      setActiveFamilyTag('');
+      setSelectedMemberId(null);
+      setSelectedMemberFallback(null);
+      setViewMode('list');
+      return;
+    }
+    if (activeSection !== 'home') {
+      setSelectedMemberId(null);
+      setSelectedMemberFallback(null);
+      setViewMode('list');
+      setActiveSection('home');
+    }
+  };
+
   const handleFamilyRegistrationSubmit = async (e) => {
     e.preventDefault();
     setFamRegError('');
@@ -472,7 +513,6 @@ export default function App() {
     const latestFamilies = latestRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
     const creatorIdentifier = String(currentUser.id || currentUser.username);
 
-    // Enforce: One user account can only create ONE family
     const userAlreadyCreatedFamily = latestFamilies.find((f) => f.creatorUserId === creatorIdentifier);
     if (userAlreadyCreatedFamily) {
       return setFamRegError(
@@ -480,7 +520,6 @@ export default function App() {
       );
     }
 
-    // Enforce: A family name can only be created once by its original creator
     const duplicateName = latestFamilies.some((f) => normalizeTag(f.name) === normalizeTag(cleanName));
     if (duplicateName) {
       return setFamRegError('This family has already been created by its creator. Members must join via Member Registration.');
@@ -490,7 +529,6 @@ export default function App() {
     const vaultSecretHash = await hashSecretKeyPBKDF2(cleanKey, newTag);
     const uniquenessHash = await computeKeyUniquenessFingerprint(cleanKey);
 
-    // Enforce: Single unique secret key per family
     const duplicateKey = latestFamilies.some(
       (f) => f.uniquenessHash === uniquenessHash || f.secretHash === vaultSecretHash
     );
@@ -517,7 +555,6 @@ export default function App() {
       }
     }
 
-    // Store ONLY irreversible cryptographic hashes — never the raw secret key
     const { error: regInsertErr } = await supabase.from('family_members').insert([
       {
         full_name: cleanName,
@@ -548,11 +585,10 @@ export default function App() {
     setFamRegSecretKey('');
     setFamAvatarFile(null);
     setFamRegSuccess(
-      `Family "${cleanName}" registered! Your Secret Key is encrypted with zero-knowledge hashing (unreadable even in the database). Now register as a member to get your Member ID.`
+      `Family "${cleanName}" registered! Now go to Member Registration to create your Member ID.`
     );
   };
 
-  // Rule: Members sign in with their own account and register themselves using the family's unique Secret Key
   const handleMemberRegistrationSubmit = async (e) => {
     e.preventDefault();
     setRegError('');
@@ -560,7 +596,6 @@ export default function App() {
 
     const latestRows = await fetchData();
     const latestFamilies = latestRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
-    const latestMembers = latestRows.filter((r) => !isFamilyRegistryRow(r));
 
     const chosenTag = normalizeTag(regForm.family_tag || activeFamilyTag || latestFamilies[0]?.tag || '');
     const matchedFamilyObj = latestFamilies.find((f) => f.tag === chosenTag);
@@ -580,16 +615,6 @@ export default function App() {
     if (enteredHash !== matchedFamilyObj.secretHash) {
       setRegistering(false);
       return setRegError('Invalid Family Secret Key! You must provide the exact Secret Key of this family.');
-    }
-
-    // Prevent the same signed-in user from registering multiple duplicate member profiles in the same family
-    const userAccountMarker = `UID:${String(currentUser.id || currentUser.username)}`;
-    const alreadyRegisteredInFamily = latestMembers.some(
-      (m) => getMemberFamilyTag(m) === chosenTag && (m.death_date === userAccountMarker || m.email === userAccountMarker)
-    );
-    if (alreadyRegisteredInFamily) {
-      setRegistering(false);
-      return setRegError('You have already registered your member profile in this family.');
     }
 
     let finalAvatarUrl = '';
@@ -773,7 +798,6 @@ export default function App() {
   };
 
   const handleFollowToggle = async (member) => {
-    if (!isAuthorized || getMemberFamilyTag(member) !== activeFamilyTag) return;
     const already = followedIds.includes(member.id);
     const nextCount = Math.max(0, (member.followers_count || 0) + (already ? -1 : 1));
     setFollowedIds(already ? followedIds.filter((id) => id !== member.id) : [...followedIds, member.id]);
@@ -782,7 +806,6 @@ export default function App() {
   };
 
   const handleLoveToggle = async (member) => {
-    if (!isAuthorized || getMemberFamilyTag(member) !== activeFamilyTag) return;
     const already = lovedIds.includes(member.id);
     const nextCount = Math.max(0, (member.loves_count || 0) + (already ? -1 : 1));
     setLovedIds(already ? lovedIds.filter((id) => id !== member.id) : [...lovedIds, member.id]);
@@ -791,9 +814,9 @@ export default function App() {
   };
 
   const handleOpenMemberProfile = async (member) => {
-    if (!isAuthorized) return;
     const rawRow = members.find((m) => m.id === member.id) || member;
-    if (getMemberFamilyTag(rawRow) !== activeFamilyTag) return;
+    const isSameFamily = isAuthorized && getMemberFamilyTag(rawRow) === activeFamilyTag;
+    if (!isSameFamily && !rawRow.is_public) return;
 
     const nextViews = (rawRow.views_count || 0) + 1;
     const updatedObj = { ...rawRow, views_count: nextViews };
@@ -1063,6 +1086,7 @@ export default function App() {
           setViewMode('list');
           localStorage.removeItem(SESSION_KEY);
         }}
+        onBack={handleGlobalBack}
         username={currentUser.username}
       />
 
@@ -1097,146 +1121,64 @@ export default function App() {
         )}
 
         {activeSection === 'home' && viewMode === 'list' && (
-          <div>
-            {!isAuthorized ? (
-              <div
-                style={{
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #334155',
-                  borderRadius: '16px',
-                  padding: '32px',
-                  maxWidth: '640px',
-                  margin: '20px auto',
-                  textAlign: 'center'
-                }}
-              >
-                <div
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    borderRadius: '50%',
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #38bdf8',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    margin: '0 auto 14px auto'
-                  }}
-                >
-                  <Lock size={24} color="#38bdf8" />
-                </div>
-                <h2 style={{ margin: '0 0 8px 0', color: '#f8fafc', fontSize: '21px' }}>
-                  Zero-Knowledge Family Privacy
-                </h2>
-                <p style={{ margin: '0 0 20px 0', color: '#94a3b8', fontSize: '14px', lineHeight: '1.6' }}>
-                  All Family Secret Keys are cryptographically hashed before storage—not even system administrators can view them. Unlock your family with your Member ID and Secret Key to view only your family&apos;s profiles.
-                </p>
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection('enter_family')}
-                    style={{
-                      backgroundColor: '#0284c7',
-                      color: '#ffffff',
-                      border: 'none',
-                      padding: '10px 18px',
-                      borderRadius: '10px',
-                      fontSize: '13.5px',
-                      fontWeight: '700',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Enter Your Family
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection('family_registration')}
-                    style={{
-                      backgroundColor: '#0f172a',
-                      color: '#38bdf8',
-                      border: '1px solid #38bdf8',
-                      padding: '10px 18px',
-                      borderRadius: '10px',
-                      fontSize: '13.5px',
-                      fontWeight: '700',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Create Your Family (Creator Only)
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <HomeFeedPage
-                members={activeFamilyMembers}
-                onFollowToggle={handleFollowToggle}
-                onLoveToggle={handleLoveToggle}
-                followedIds={followedIds}
-                lovedIds={lovedIds}
-                onSelectPublicMember={handleOpenMemberProfile}
-              />
-            )}
-            <BottomBackBar onClick={() => setActiveSection('home')} />
-          </div>
+          <HomeFeedPage
+            members={publicDirectoryMembers}
+            onFollowToggle={handleFollowToggle}
+            onLoveToggle={handleLoveToggle}
+            followedIds={followedIds}
+            lovedIds={lovedIds}
+            onSelectPublicMember={handleOpenMemberProfile}
+          />
         )}
 
         {activeSection === 'family_registration' && viewMode === 'list' && (
-          <div>
-            <FamilyRegistrationPage
-              famRegName={famRegName}
-              setFamRegName={setFamRegName}
-              famRegSecretKey={famRegSecretKey}
-              setFamRegSecretKey={setFamRegSecretKey}
-              famRegError={famRegError}
-              famRegSuccess={famRegSuccess}
-              famAvatarFile={famAvatarFile}
-              setFamAvatarFile={setFamAvatarFile}
-              onSubmit={handleFamilyRegistrationSubmit}
-            />
-            <BottomBackBar onClick={() => setActiveSection('home')} />
-          </div>
+          <FamilyRegistrationPage
+            famRegName={famRegName}
+            setFamRegName={setFamRegName}
+            famRegSecretKey={famRegSecretKey}
+            setFamRegSecretKey={setFamRegSecretKey}
+            famRegError={famRegError}
+            famRegSuccess={famRegSuccess}
+            famAvatarFile={famAvatarFile}
+            setFamAvatarFile={setFamAvatarFile}
+            onSubmit={handleFamilyRegistrationSubmit}
+          />
         )}
 
         {activeSection === 'member_registration' && viewMode === 'list' && (
-          <div>
-            <MemberRegistrationPage
-              congratsData={congratsData}
-              copied={copied}
-              setCopied={setCopied}
-              onResetCongrats={() => {
-                const nextTag = congratsData?.familyTag || activeFamilyTag;
-                if (nextTag) setActiveFamilyTag(nextTag);
-                setCongratsData(null);
-                setActiveSection('enter_family');
-              }}
-              regError={regError}
-              onSubmit={handleMemberRegistrationSubmit}
-              registeredFamilies={registeredFamilies}
-              regForm={regForm}
-              setRegForm={setRegForm}
-              activeFamilyTag={activeFamilyTag}
-              regAvatarFile={regAvatarFile}
-              setRegAvatarFile={setRegAvatarFile}
-              registering={registering}
-            />
-            <BottomBackBar onClick={() => setActiveSection('home')} />
-          </div>
+          <MemberRegistrationPage
+            congratsData={congratsData}
+            copied={copied}
+            setCopied={setCopied}
+            onResetCongrats={() => {
+              const nextTag = congratsData?.familyTag || activeFamilyTag;
+              if (nextTag) setActiveFamilyTag(nextTag);
+              setCongratsData(null);
+              setActiveSection('enter_family');
+            }}
+            regError={regError}
+            onSubmit={handleMemberRegistrationSubmit}
+            registeredFamilies={registeredFamilies}
+            regForm={regForm}
+            setRegForm={setRegForm}
+            activeFamilyTag={activeFamilyTag}
+            regAvatarFile={regAvatarFile}
+            setRegAvatarFile={setRegAvatarFile}
+            registering={registering}
+          />
         )}
 
         {activeSection === 'enter_family' && !isAuthorized && viewMode === 'list' && (
-          <div>
-            <EnterFamilyGatePage
-              savedVaultProfiles={savedVaultProfiles}
-              memberIdInput={memberIdInput}
-              setMemberIdInput={setMemberIdInput}
-              secretKeyInput={secretKeyInput}
-              setSecretKeyInput={setSecretKeyInput}
-              vaultError={vaultError}
-              onClearError={() => setVaultError('')}
-              onSubmit={handleEnterFamilySubmit}
-            />
-            <BottomBackBar onClick={() => setActiveSection('home')} />
-          </div>
+          <EnterFamilyGatePage
+            savedVaultProfiles={savedVaultProfiles}
+            memberIdInput={memberIdInput}
+            setMemberIdInput={setMemberIdInput}
+            secretKeyInput={secretKeyInput}
+            setSecretKeyInput={setSecretKeyInput}
+            vaultError={vaultError}
+            onClearError={() => setVaultError('')}
+            onSubmit={handleEnterFamilySubmit}
+          />
         )}
 
         {activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
@@ -1304,69 +1246,55 @@ export default function App() {
                 </button>
               </form>
             </div>
-            <BottomBackBar onClick={() => setViewMode('list')} />
           </div>
         )}
 
-        {isAuthorized && viewMode === 'details' && selectedMember && (
-          <div>
-            <MemberProfilePage
-              selectedMember={selectedMember}
-              selectedIsGolden={selectedIsGolden}
-              isAuthorized={isAuthorized}
-              canEditMember={canEditMember}
-              onEditMember={(m) => openEditOwnProfilePage(m, 'details')}
-              showPicturesPanel={showPicturesPanel}
-              setShowPicturesPanel={setShowPicturesPanel}
-              memberPhotos={memberPhotos}
-              selectedMemberDates={selectedMemberDates}
-            />
-            <BottomBackBar onClick={() => { setSelectedMemberId(null); setSelectedMemberFallback(null); setViewMode('list'); }} />
-          </div>
+        {viewMode === 'details' && selectedMember && (
+          <MemberProfilePage
+            selectedMember={selectedMember}
+            selectedIsGolden={selectedIsGolden}
+            isAuthorized={isAuthorized}
+            canEditMember={canEditMember}
+            onEditMember={(m) => openEditOwnProfilePage(m, 'details')}
+            showPicturesPanel={showPicturesPanel}
+            setShowPicturesPanel={setShowPicturesPanel}
+            memberPhotos={memberPhotos}
+            selectedMemberDates={selectedMemberDates}
+          />
         )}
 
         {isAuthorized && viewMode === 'edit_profile' && selectedMember && canEditMember(selectedMember) && (
-          <div>
-            <EditProfilePage
-              selectedMember={selectedMember}
-              selectedIsGolden={selectedIsGolden}
-              editSavedNotice={editSavedNotice}
-              onSaveOwnProfile={handleSaveOwnProfile}
-              memberForm={memberForm}
-              setMemberForm={setMemberForm}
-              avatarFile={avatarFile}
-              setAvatarFile={setAvatarFile}
-              specialDatesList={specialDatesList}
-              setSpecialDatesList={setSpecialDatesList}
-              toggleChoiceValue={toggleChoiceValue}
-              colourChoices={COLOUR_CHOICES}
-              foodChoices={FOOD_CHOICES}
-              dressChoices={DRESS_CHOICES}
-              savingMember={savingMember}
-              memberPhotos={memberPhotos}
-              showAddMemory={showAddMemory}
-              setShowAddMemory={setShowAddMemory}
-              onUploadMemory={handleUploadMemory}
-              memoryForm={memoryForm}
-              setMemoryForm={setMemoryForm}
-              setMediaFile={setMediaFile}
-              uploading={uploading}
-            />
-            <BottomBackBar
-              onClick={async () => {
-                setEditSavedNotice('');
-                await fetchData();
-                setViewMode(editReturnView === 'details' ? 'details' : 'list');
-              }}
-            />
-          </div>
+          <EditProfilePage
+            selectedMember={selectedMember}
+            selectedIsGolden={selectedIsGolden}
+            editSavedNotice={editSavedNotice}
+            onSaveOwnProfile={handleSaveOwnProfile}
+            memberForm={memberForm}
+            setMemberForm={setMemberForm}
+            avatarFile={avatarFile}
+            setAvatarFile={setAvatarFile}
+            specialDatesList={specialDatesList}
+            setSpecialDatesList={setSpecialDatesList}
+            toggleChoiceValue={toggleChoiceValue}
+            colourChoices={COLOUR_CHOICES}
+            foodChoices={FOOD_CHOICES}
+            dressChoices={DRESS_CHOICES}
+            savingMember={savingMember}
+            memberPhotos={memberPhotos}
+            showAddMemory={showAddMemory}
+            setShowAddMemory={setShowAddMemory}
+            onUploadMemory={handleUploadMemory}
+            memoryForm={memoryForm}
+            setMemoryForm={setMemoryForm}
+            setMediaFile={setMediaFile}
+            uploading={uploading}
+          />
         )}
 
         {activeSection === 'about' && (
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
             <h2 style={{ marginTop: 0, color: '#38bdf8' }}>About Family Vault</h2>
             <p><strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with zero-knowledge secret key protection and strict family isolation.</p>
-            <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
         )}
 
@@ -1378,7 +1306,6 @@ export default function App() {
               <li><strong>Single Creator Ownership:</strong> Only one person creates the family vault with one unique Secret Key; other members cannot overwrite or recreate the family.</li>
               <li><strong>Self-Service Member Registration:</strong> Family members sign in with their own accounts and register themselves using the family&apos;s Secret Key to receive their personal Member ID.</li>
             </ul>
-            <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
         )}
 
@@ -1386,7 +1313,6 @@ export default function App() {
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
             <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern &amp; Safety Promise</h2>
             <p>Your family data and Secret Keys remain strictly confidential—even from platform developers and database administrators.</p>
-            <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
         )}
       </main>

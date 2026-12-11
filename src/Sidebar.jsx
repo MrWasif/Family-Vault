@@ -1,5 +1,16 @@
 import React from 'react';
-import { Home, Info, Shield, HeartHandshake, Lock, LogOut, UserPlus, Building2, DoorOpen } from 'lucide-react';
+import {
+  Home,
+  Users,
+  UserPlus,
+  DoorOpen,
+  Info,
+  ShieldCheck,
+  HeartHandshake,
+  LogOut,
+  Lock,
+  ArrowLeft
+} from 'lucide-react';
 
 export default function Sidebar({
   activeSection,
@@ -7,157 +18,188 @@ export default function Sidebar({
   isAuthorized,
   onLockVault,
   onSignOut,
+  onBack,
   username
 }) {
-  const navBtnStyle = (isActive, accent = '#0284c7') => ({
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    width: '100%',
-    padding: '11px 14px',
-    borderRadius: '10px',
-    border: isActive ? `1px solid ${accent}` : '1px solid transparent',
-    cursor: 'pointer',
-    fontSize: '13.5px',
-    fontWeight: isActive ? '700' : '500',
-    textAlign: 'left',
-    backgroundColor: isActive ? '#1e293b' : 'transparent',
-    color: isActive ? '#f8fafc' : '#cbd5e1',
-    transition: 'all 0.15s ease'
-  });
+  const navItems = [
+    { id: 'home', label: 'Home / Public Profiles', icon: Home },
+    { id: 'family_registration', label: 'Family Registration', icon: Users },
+    { id: 'member_registration', label: 'Member Registration', icon: UserPlus },
+    { id: 'enter_family', label: 'Enter your family', icon: DoorOpen }
+  ];
+
+  const infoItems = [
+    { id: 'about', label: 'About Family Vault', icon: Info },
+    { id: 'privacy', label: 'Privacy & Terms', icon: ShieldCheck },
+    { id: 'concern', label: 'Family Concern', icon: HeartHandshake }
+  ];
 
   return (
-    <aside style={{
-      width: '260px',
-      minHeight: '100vh',
-      backgroundColor: '#0f172a',
-      borderRight: '1px solid #1e293b',
-      padding: '22px 16px',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'space-between',
-      boxSizing: 'border-box'
-    }}>
+    <aside
+      style={{
+        width: '250px',
+        minWidth: '250px',
+        backgroundColor: '#0f172a',
+        borderRight: '1px solid #1e293b',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: '22px 14px',
+        boxSizing: 'border-box'
+      }}
+    >
       <div>
-        <div style={{ marginBottom: '24px', padding: '0 6px' }}>
-          <div style={{ fontSize: '19px', fontWeight: '800', color: '#38bdf8', letterSpacing: '0.5px' }}>
+        <div style={{ padding: '0 8px 18px 8px', borderBottom: '1px solid #1e293b', marginBottom: '16px' }}>
+          <div style={{ fontSize: '18px', fontWeight: '800', color: '#38bdf8', letterSpacing: '0.5px' }}>
             FAMILY VAULT
           </div>
-          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
+          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '3px' }}>
             Keep your family in your heart
           </div>
         </div>
 
         <nav style={{ display: 'grid', gap: '6px' }}>
-          <button
-            type="button"
-            onClick={() => setActiveSection('home')}
-            style={navBtnStyle(activeSection === 'home', '#38bdf8')}
-          >
-            <Home size={16} color="#38bdf8" /> Home / Public Profiles
-          </button>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveSection(item.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: active ? '1px solid #38bdf8' : '1px solid transparent',
+                  backgroundColor: active ? '#1e293b' : 'transparent',
+                  color: active ? '#f8fafc' : '#94a3b8',
+                  fontSize: '13px',
+                  fontWeight: active ? '700' : '500',
+                  cursor: 'pointer',
+                  textAlign: 'left'
+                }}
+              >
+                <Icon size={16} color={active ? '#38bdf8' : '#64748b'} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-          <button
-            type="button"
-            onClick={() => setActiveSection('family_registration')}
-            style={navBtnStyle(activeSection === 'family_registration', '#fbbf24')}
-          >
-            <Building2 size={16} color="#fbbf24" /> Family Registration
-          </button>
+        <div style={{ borderTop: '1px solid #1e293b', margin: '16px 0' }} />
 
-          <button
-            type="button"
-            onClick={() => setActiveSection('member_registration')}
-            style={navBtnStyle(activeSection === 'member_registration', '#10b981')}
-          >
-            <UserPlus size={16} color="#10b981" /> Member Registration
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('enter_family')}
-            style={navBtnStyle(activeSection === 'enter_family', '#38bdf8')}
-          >
-            <DoorOpen size={16} color="#38bdf8" /> Enter your family
-          </button>
-
-          <div style={{ height: '1px', backgroundColor: '#1e293b', margin: '8px 0' }} />
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('about')}
-            style={navBtnStyle(activeSection === 'about', '#94a3b8')}
-          >
-            <Info size={16} color="#94a3b8" /> About Family Vault
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('privacy')}
-            style={navBtnStyle(activeSection === 'privacy', '#94a3b8')}
-          >
-            <Shield size={16} color="#94a3b8" /> Privacy & Terms
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('concern')}
-            style={navBtnStyle(activeSection === 'concern', '#94a3b8')}
-          >
-            <HeartHandshake size={16} color="#94a3b8" /> Family Concern
-          </button>
-
-          {isAuthorized && (
-            <button
-              type="button"
-              onClick={onLockVault}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: '10px',
-                border: '1px solid #f59e0b',
-                cursor: 'pointer',
-                fontSize: '13px',
-                fontWeight: '700',
-                backgroundColor: '#291d06',
-                color: '#fbbf24',
-                marginTop: '6px'
-              }}
-            >
-              <Lock size={15} /> Lock Family View
-            </button>
-          )}
+        <nav style={{ display: 'grid', gap: '6px' }}>
+          {infoItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveSection(item.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: '10px',
+                  border: active ? '1px solid #38bdf8' : '1px solid transparent',
+                  backgroundColor: active ? '#1e293b' : 'transparent',
+                  color: active ? '#f8fafc' : '#94a3b8',
+                  fontSize: '13px',
+                  fontWeight: active ? '700' : '500',
+                  cursor: 'pointer',
+                  textAlign: 'left'
+                }}
+              >
+                <Icon size={16} color={active ? '#38bdf8' : '#64748b'} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
       </div>
 
       <div style={{ borderTop: '1px solid #1e293b', paddingTop: '14px' }}>
-        <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '10px', padding: '0 4px' }}>
+        <div style={{ fontSize: '12px', color: '#64748b', textAlign: 'center', marginBottom: '10px' }}>
           Logged in as: <strong style={{ color: '#e2e8f0' }}>{username}</strong>
         </div>
-        <button
-          type="button"
-          onClick={onSignOut}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-            width: '100%',
-            padding: '10px',
-            borderRadius: '8px',
-            border: '1px solid #7f1d1d',
-            backgroundColor: '#450a0a',
-            color: '#fca5a5',
-            fontSize: '13px',
-            fontWeight: '700',
-            cursor: 'pointer'
-          }}
-        >
-          <LogOut size={15} /> Sign Out
-        </button>
+
+        {isAuthorized && (
+          <button
+            type="button"
+            onClick={onLockVault}
+            style={{
+              width: '100%',
+              marginBottom: '8px',
+              backgroundColor: '#1e293b',
+              border: '1px solid #f59e0b',
+              color: '#fbbf24',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px'
+            }}
+          >
+            <Lock size={14} /> Lock Vault
+          </button>
+        )}
+
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={onSignOut}
+            style={{
+              flex: 1,
+              backgroundColor: '#450a0a',
+              border: '1px solid #ef4444',
+              color: '#fecaca',
+              padding: '9px 10px',
+              borderRadius: '8px',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px'
+            }}
+          >
+            <LogOut size={14} /> Sign Out
+          </button>
+
+          <button
+            type="button"
+            onClick={onBack}
+            style={{
+              flex: 1,
+              backgroundColor: '#1e293b',
+              border: '1px solid #334155',
+              color: '#e2e8f0',
+              padding: '9px 10px',
+              borderRadius: '8px',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px'
+            }}
+          >
+            <ArrowLeft size={14} /> Back
+          </button>
+        </div>
       </div>
     </aside>
   );

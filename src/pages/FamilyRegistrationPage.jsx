@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Camera, Users, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Camera, Users, KeyRound, CheckCircle2, AlertCircle, Lock } from 'lucide-react';
 
 export default function FamilyRegistrationPage({
   famRegName,
@@ -51,6 +51,44 @@ export default function FamilyRegistrationPage({
           padding: '28px'
         }}
       >
+        <div
+          style={{
+            backgroundColor: '#0f172a',
+            border: '1px solid #1e3a8a',
+            borderRadius: '12px',
+            padding: '14px 16px',
+            marginBottom: '20px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '12px'
+          }}
+        >
+          <div
+            style={{
+              width: '36px',
+              height: '36px',
+              minWidth: '36px',
+              borderRadius: '50%',
+              backgroundColor: '#172554',
+              border: '1px solid #38bdf8',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginTop: '2px'
+            }}
+          >
+            <Lock size={17} color="#38bdf8" />
+          </div>
+          <div>
+            <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#f8fafc', marginBottom: '3px' }}>
+              Zero-Knowledge Family Privacy
+            </div>
+            <div style={{ fontSize: '12.5px', color: '#94a3b8', lineHeight: '1.5' }}>
+              All Family Secret Keys are cryptographically hashed before storage—not even system administrators can view them. Only one person can create a family vault, and members join with its unique Secret Key.
+            </div>
+          </div>
+        </div>
+
         <div style={{ marginBottom: '20px' }}>
           <div
             style={{
@@ -69,7 +107,7 @@ export default function FamilyRegistrationPage({
             Family Registration
           </h2>
           <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#94a3b8' }}>
-            Register your family name, set a 5-character secret key, and set a family picture.
+            Register your family name, set a unique 5-character secret key, and set a family picture.
           </p>
         </div>
 
