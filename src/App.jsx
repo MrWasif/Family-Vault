@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import Sidebar from './Sidebar';
+import Footer from './Footer';
 import LoginPage from './pages/LoginPage';
 import HomeFeedPage from './pages/HomeFeedPage';
 import FamilyRegistrationPage from './pages/FamilyRegistrationPage';
@@ -1315,6 +1316,31 @@ export default function App() {
             <p>Your family data and Secret Keys remain strictly confidential—even from platform developers and database administrators.</p>
           </div>
         )}
+
+        {activeSection === 'cookie_policy' && (
+          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
+            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Cookie &amp; Storage Policy</h2>
+            <p>
+              <strong>Family Vault</strong> uses strictly essential browser storage (such as <code>localStorage</code>) to keep your session active, preserve your active view state across page refreshes, and remember saved vault credentials for convenience.
+            </p>
+            <ul>
+              <li><strong>Essential Session Storage:</strong> Stores your active login session and navigation state so refreshing the page does not unexpectedly log you out.</li>
+              <li><strong>Vault Profile Convenience:</strong> Optionally remembers your Member ID, family tag, and hashed/local vault references per account on your device.</li>
+              <li><strong>No Ads or Third-Party Trackers:</strong> We do not use advertising cookies, behavioral ad networks, or cross-site tracking pixels.</li>
+              <li><strong>Managing Browser Storage:</strong> You can clear or block site storage anytime through your browser settings or sign out from the sidebar.</li>
+            </ul>
+          </div>
+        )}
+
+        <Footer
+          onNavigateSection={(sec) => {
+            setActiveSection(sec);
+            setSelectedMemberId(null);
+            setSelectedMemberFallback(null);
+            setViewMode('list');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
       </main>
     </div>
   );
