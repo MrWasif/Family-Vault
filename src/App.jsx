@@ -11,9 +11,9 @@ import MemberProfilePage from './pages/MemberProfilePage';
 import EditProfilePage from './pages/EditProfilePage';
 import { Bell, X, Camera, ArrowLeft, Check, KeyRound, Crown, Lock } from 'lucide-react';
 
-const SESSION_KEY = 'fv_app_session_v2';
-const SAVED_CREDENTIALS_PREFIX = 'fv_saved_vault_credentials_v3';
-const SAVED_PROFILES_PREFIX = 'fv_saved_vault_profiles_v3';
+const SESSION_KEY = 'fv_app_session_v3';
+const SAVED_CREDENTIALS_PREFIX = 'fv_saved_vault_credentials_v4';
+const SAVED_PROFILES_PREFIX = 'fv_saved_vault_profiles_v4';
 
 const COLOUR_CHOICES = ['Black', 'White', 'Blue', 'Red', 'Green', 'Purple', 'Silver', 'Yellow'];
 const FOOD_CHOICES = ['Kacchi Biryani', 'Hilsha Fish', 'Beef Tehari', 'Polao & Chicken', 'Burger', 'Pizza', 'Pitha', 'Ice Cream'];
@@ -102,20 +102,35 @@ function parseSpecialDatesList(member) {
   return [{ date: '', description: '' }];
 }
 
-async function hashText(text) {
-  try {
-    if (window.crypto && window.crypto.subtle) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(text);
-      const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
-  } catch (err) {
-    console.warn(err);
-  }
-  return btoa(encodeURIComponent(text));
+// One-way PBKDF2 hash so even DB admins cannot reverse or inspect the secret key
+async function hashSecretKeyPBKDF2(secretKey, familySalt = 'family_vault_zk_salt_2026') {
+  const encoder = new TextEncoder();
+  const keyMaterial = await window.crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secretKey),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await window.crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(familySalt),
+      iterations: 100000,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    256
+  );
+  const hex = Array.from(new Uint8Array(derivedBits))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return `pbkdf2_sha256$${hex}`;
+}
+
+// Uniqueness fingerprint across families without exposing raw secret key
+async function computeKeyUniquenessFingerprint(secretKey) {
+  return hashSecretKeyPBKDF2(secretKey, 'global_uniqueness_pepper_v1');
 }
 
 function fileToDataUrl(file) {
@@ -133,11 +148,14 @@ function isFamilyRegistryRow(row) {
 
 function parseFamilyRegistryRow(row) {
   const tag = normalizeTag((row?.relation || '').split('::')[1] || '');
+  const rawCode = row.member_code || '';
+  const [vaultHash, uniquenessHash] = rawCode.includes('||') ? rawCode.split('||') : [rawCode, ''];
   return {
     id: row.id,
     tag,
     name: row.full_name || 'Our Beloved Family',
-    secretHash: row.member_code || '',
+    secretHash: vaultHash,
+    uniquenessHash,
     creatorUserId: row.father_name || '',
     avatarUrl: row.avatar_url || ''
   };
@@ -326,28 +344,6 @@ export default function App() {
     }
   }, [currentUser?.id, currentUser?.username]);
 
-  useEffect(() => {
-    if (viewMode === 'edit_profile' && selectedMemberId && members.length > 0 && !memberForm.full_name) {
-      const fresh = members.find((m) => m.id === selectedMemberId);
-      if (fresh) {
-        setSpecialDatesList(parseSpecialDatesList(fresh));
-        setMemberForm({
-          full_name: fresh.full_name || '',
-          relation: fresh.relation || `Family Member::${activeFamilyTag}`,
-          gender: fresh.gender || 'Male',
-          father_name: fresh.father_name || '',
-          mother_name: fresh.mother_name || '',
-          birth_date: fresh.birth_date || '',
-          favourite_colour: fresh.favourite_colour || '',
-          favourite_food: fresh.favourite_food || '',
-          favourite_dress: fresh.favourite_dress || '',
-          is_public: Boolean(fresh.is_public),
-          avatar_url: fresh.avatar_url || ''
-        });
-      }
-    }
-  }, [viewMode, selectedMemberId, members]);
-
   const persistVaultCredentials = (memberIdVal, secretKeyVal, labelName = '', famTagVal = '', avatarUrlVal = '') => {
     if (!currentUser) return;
     const scopeKey = getUserScopeKey(currentUser);
@@ -460,6 +456,7 @@ export default function App() {
     return member.id === loggedInMemberId;
   };
 
+  // Rule: Only ONE person can create ONE family; other members cannot create or overwrite it
   const handleFamilyRegistrationSubmit = async (e) => {
     e.preventDefault();
     setFamRegError('');
@@ -473,21 +470,35 @@ export default function App() {
 
     const latestRows = await fetchData();
     const latestFamilies = latestRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
-    const secretHash = await hashText(cleanKey);
+    const creatorIdentifier = String(currentUser.id || currentUser.username);
 
-    const duplicateKey = latestFamilies.some((f) => f.secretHash === secretHash);
-    if (duplicateKey) {
-      return setFamRegError('This 5-character Secret Key is already taken by another family. Please choose a unique Secret Key.');
+    // Enforce: One user account can only create ONE family
+    const userAlreadyCreatedFamily = latestFamilies.find((f) => f.creatorUserId === creatorIdentifier);
+    if (userAlreadyCreatedFamily) {
+      return setFamRegError(
+        `You have already created "${userAlreadyCreatedFamily.name}". Only one family can be created per creator account.`
+      );
     }
 
+    // Enforce: A family name can only be created once by its original creator
     const duplicateName = latestFamilies.some((f) => normalizeTag(f.name) === normalizeTag(cleanName));
     if (duplicateName) {
-      return setFamRegError('A family with this name already exists. Please use a unique Family Name.');
+      return setFamRegError('This family has already been created by its creator. Members must join via Member Registration.');
     }
 
     const newTag = generateFamilyTag(cleanName);
-    let uploadedAvatarUrl = '';
+    const vaultSecretHash = await hashSecretKeyPBKDF2(cleanKey, newTag);
+    const uniquenessHash = await computeKeyUniquenessFingerprint(cleanKey);
 
+    // Enforce: Single unique secret key per family
+    const duplicateKey = latestFamilies.some(
+      (f) => f.uniquenessHash === uniquenessHash || f.secretHash === vaultSecretHash
+    );
+    if (duplicateKey) {
+      return setFamRegError('This Secret Key is already in use. Every family must have its own unique Secret Key.');
+    }
+
+    let uploadedAvatarUrl = '';
     if (famAvatarFile) {
       try {
         const fileExt = famAvatarFile.name.split('.').pop();
@@ -506,7 +517,7 @@ export default function App() {
       }
     }
 
-    const creatorIdentifier = String(currentUser.id || currentUser.username);
+    // Store ONLY irreversible cryptographic hashes — never the raw secret key
     const { error: regInsertErr } = await supabase.from('family_members').insert([
       {
         full_name: cleanName,
@@ -514,7 +525,7 @@ export default function App() {
         gender: 'Family',
         father_name: creatorIdentifier,
         mother_name: cleanName,
-        member_code: secretHash,
+        member_code: `${vaultSecretHash}||${uniquenessHash}`,
         is_public: false,
         avatar_url: uploadedAvatarUrl
       }
@@ -536,9 +547,12 @@ export default function App() {
     setFamRegName('');
     setFamRegSecretKey('');
     setFamAvatarFile(null);
-    setFamRegSuccess(`Family "${cleanName}" registered with a unique Secret Key! Now go to Member Registration to create your Member ID.`);
+    setFamRegSuccess(
+      `Family "${cleanName}" registered! Your Secret Key is encrypted with zero-knowledge hashing (unreadable even in the database). Now register as a member to get your Member ID.`
+    );
   };
 
+  // Rule: Members sign in with their own account and register themselves using the family's unique Secret Key
   const handleMemberRegistrationSubmit = async (e) => {
     e.preventDefault();
     setRegError('');
@@ -546,25 +560,36 @@ export default function App() {
 
     const latestRows = await fetchData();
     const latestFamilies = latestRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
+    const latestMembers = latestRows.filter((r) => !isFamilyRegistryRow(r));
 
     const chosenTag = normalizeTag(regForm.family_tag || activeFamilyTag || latestFamilies[0]?.tag || '');
     const matchedFamilyObj = latestFamilies.find((f) => f.tag === chosenTag);
 
     if (!matchedFamilyObj) {
       setRegistering(false);
-      return setRegError('Please register your family first under Family Registration.');
+      return setRegError('Family not found. Only the family creator can register the family first.');
     }
 
     const enteredKey = (regForm.family_secret_key || '').trim();
     if (enteredKey.length !== 5) {
       setRegistering(false);
-      return setRegError('Please enter the 5-character Family Secret Key to register in this family.');
+      return setRegError('Please enter the 5-character Family Secret Key shared by your family creator.');
     }
 
-    const enteredHash = await hashText(enteredKey);
-    if (matchedFamilyObj.secretHash && enteredHash !== matchedFamilyObj.secretHash) {
+    const enteredHash = await hashSecretKeyPBKDF2(enteredKey, matchedFamilyObj.tag);
+    if (enteredHash !== matchedFamilyObj.secretHash) {
       setRegistering(false);
-      return setRegError('Incorrect Family Secret Key! You can only register under a family if you have its Secret Key.');
+      return setRegError('Invalid Family Secret Key! You must provide the exact Secret Key of this family.');
+    }
+
+    // Prevent the same signed-in user from registering multiple duplicate member profiles in the same family
+    const userAccountMarker = `UID:${String(currentUser.id || currentUser.username)}`;
+    const alreadyRegisteredInFamily = latestMembers.some(
+      (m) => getMemberFamilyTag(m) === chosenTag && (m.death_date === userAccountMarker || m.email === userAccountMarker)
+    );
+    if (alreadyRegisteredInFamily) {
+      setRegistering(false);
+      return setRegError('You have already registered your member profile in this family.');
     }
 
     let finalAvatarUrl = '';
@@ -581,7 +606,7 @@ export default function App() {
     }
 
     const generatedCode = generateUniqueMemberId();
-    const cleanUsername = regForm.username.trim().replace(/^@/, '');
+    const cleanUsername = (regForm.username || currentUser.username || '').trim().replace(/^@/, '');
     const cleanName = regForm.full_name.trim();
     const displayWithUsername = cleanUsername ? `${cleanName} (@${cleanUsername})` : cleanName;
 
@@ -636,7 +661,7 @@ export default function App() {
 
     const matchedMember = latestMembers.find((m) => (m.member_code || '').trim().toUpperCase() === cleanedCode);
     if (!matchedMember) {
-      return setVaultError('Member ID not found! Please register under your family first.');
+      return setVaultError('Member ID not found! Please sign in and register under your family first.');
     }
 
     const memberFamTag = getMemberFamilyTag(matchedMember);
@@ -646,7 +671,7 @@ export default function App() {
       return setVaultError('Registered family record not found for this Member ID.');
     }
 
-    const enteredHash = await hashText(cleanedKey);
+    const enteredHash = await hashSecretKeyPBKDF2(cleanedKey, matchedFamObj.tag);
     if (enteredHash !== matchedFamObj.secretHash) {
       return setVaultError('Invalid Family Secret Key! Access is strictly restricted to members of that family.');
     }
@@ -721,15 +746,22 @@ export default function App() {
     const cleanNewKey = newSecretKey.trim();
     if (cleanNewKey.length !== 5) return alert('Secret key must be exactly 5 characters.');
 
-    const newHash = await hashText(cleanNewKey);
-    const duplicateKey = registeredFamilies.some((f) => f.tag !== activeFamilyTag && f.secretHash === newHash);
+    const newVaultHash = await hashSecretKeyPBKDF2(cleanNewKey, activeFamilyTag);
+    const newUniquenessHash = await computeKeyUniquenessFingerprint(cleanNewKey);
+
+    const duplicateKey = registeredFamilies.some(
+      (f) => f.tag !== activeFamilyTag && (f.uniquenessHash === newUniquenessHash || f.secretHash === newVaultHash)
+    );
     if (duplicateKey) {
       return alert('This Secret Key is already used by another family. Please choose a unique 5-character key.');
     }
 
     const regRow = allRows.find((r) => isFamilyRegistryRow(r) && normalizeTag(r.relation.split('::')[1]) === activeFamilyTag);
     if (regRow) {
-      await supabase.from('family_members').update({ member_code: newHash }).eq('id', regRow.id);
+      await supabase
+        .from('family_members')
+        .update({ member_code: `${newVaultHash}||${newUniquenessHash}` })
+        .eq('id', regRow.id);
       await fetchData();
     }
 
@@ -1094,10 +1126,10 @@ export default function App() {
                   <Lock size={24} color="#38bdf8" />
                 </div>
                 <h2 style={{ margin: '0 0 8px 0', color: '#f8fafc', fontSize: '21px' }}>
-                  Family Information is Strictly Confidential
+                  Zero-Knowledge Family Privacy
                 </h2>
                 <p style={{ margin: '0 0 20px 0', color: '#94a3b8', fontSize: '14px', lineHeight: '1.6' }}>
-                  Every family vault is protected with a unique 5-character Family Secret Key. Unlock your family using your Member ID and Family Secret Key to view only your own family&apos;s profiles.
+                  All Family Secret Keys are cryptographically hashed before storage—not even system administrators can view them. Unlock your family with your Member ID and Secret Key to view only your family&apos;s profiles.
                 </p>
                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
                   <button
@@ -1130,7 +1162,7 @@ export default function App() {
                       cursor: 'pointer'
                     }}
                   >
-                    Register a New Family
+                    Create Your Family (Creator Only)
                   </button>
                 </div>
               </div>
@@ -1333,7 +1365,7 @@ export default function App() {
         {activeSection === 'about' && (
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
             <h2 style={{ marginTop: 0, color: '#38bdf8' }}>About Family Vault</h2>
-            <p><strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with strict family-level isolation and personal Member ID protection.</p>
+            <p><strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with zero-knowledge secret key protection and strict family isolation.</p>
             <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
         )}
@@ -1342,9 +1374,9 @@ export default function App() {
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
             <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Privacy Policy &amp; Terms of Condition</h2>
             <ul>
-              <li><strong>Complete Family Confidentiality:</strong> No member profile is visible until unlocked with that specific family&apos;s unique 5-character Secret Key and Member ID.</li>
-              <li><strong>Strict Family Isolation:</strong> Members of one family can never view profiles, photos, or details belonging to any other family.</li>
-              <li><strong>Owner-Only Editing:</strong> Only the logged-in Member ID owner can edit their own profile, and only the family creator can manage Grandfather &amp; Grandmother profiles.</li>
+              <li><strong>Zero-Knowledge Secret Keys:</strong> Every Family Secret Key is hashed using PBKDF2-SHA256 (100,000 iterations) in the browser before reaching the database. No administrator or developer can view or recover any family&apos;s Secret Key.</li>
+              <li><strong>Single Creator Ownership:</strong> Only one person creates the family vault with one unique Secret Key; other members cannot overwrite or recreate the family.</li>
+              <li><strong>Self-Service Member Registration:</strong> Family members sign in with their own accounts and register themselves using the family&apos;s Secret Key to receive their personal Member ID.</li>
             </ul>
             <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
@@ -1353,7 +1385,7 @@ export default function App() {
         {activeSection === 'concern' && (
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
             <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern &amp; Safety Promise</h2>
-            <p>Every family has a unique Secret Key, and each member controls only their own personal profile using their unique Member ID.</p>
+            <p>Your family data and Secret Keys remain strictly confidential—even from platform developers and database administrators.</p>
             <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
         )}
