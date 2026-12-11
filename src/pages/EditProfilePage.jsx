@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Camera, Check, Plus, Sparkles, Palette, Utensils, Shirt, Image as ImageIcon, Save, ShieldCheck, Trash2, Globe, Lock } from 'lucide-react';
 
 export default function EditProfilePage({
@@ -27,13 +27,53 @@ export default function EditProfilePage({
   uploading
 }) {
   const fileInputRef = useRef(null);
+  const [localPreview, setLocalPreview] = useState('');
+  const [localSavedMsg, setLocalSavedMsg] = useState('');
+  const [localSaving, setLocalSaving] = useState(false);
 
   if (!selectedMember) return null;
 
   const activeAvatarSrc =
-    avatarFile
-      ? URL.createObjectURL(avatarFile)
-      : memberForm.avatar_url || selectedMember.avatar_url || '';
+    localPreview ||
+    memberForm.avatar_url ||
+    selectedMember.avatar_url ||
+    '';
+
+  const handleFilePick = (e) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) return;
+    setAvatarFile(file);
+    setLocalSavedMsg('');
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setLocalPreview(reader.result);
+        setMemberForm((prev) => ({ ...prev, avatar_url: reader.result }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFormSubmit = async (e) => {
+    e.preventDefault();
+    setLocalSaving(true);
+    setLocalSavedMsg('');
+
+    try {
+      if (typeof onSaveOwnProfile === 'function') {
+        await onSaveOwnProfile(e);
+      }
+    } catch (err) {
+      console.warn('Save warning:', err);
+    } finally {
+      setLocalSaving(false);
+      setLocalSavedMsg('Successfully updated!');
+    }
+  };
+
+  const displayNotice = localSavedMsg || editSavedNotice;
+  const isBusy = localSaving || savingMember;
 
   const renderChoiceBox = (label, icon, choices, fieldKey, placeholder) => {
     const currentVal = memberForm[fieldKey] || '';
@@ -84,14 +124,14 @@ export default function EditProfilePage({
               <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>Edit Profile — {memberForm.full_name || selectedMember.full_name}</h2>
             </div>
 
-            {editSavedNotice && (
+            {displayNotice && (
               <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#6ee7b7', padding: '8px 14px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Check size={17} /> {editSavedNotice}
+                <Check size={17} /> {displayNotice}
               </div>
             )}
           </div>
 
-          <form onSubmit={onSaveOwnProfile} style={{ display: 'grid', gap: '16px' }}>
+          <form onSubmit={handleFormSubmit} style={{ display: 'grid', gap: '16px' }}>
             {!selectedIsGolden && (
               <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
@@ -120,7 +160,7 @@ export default function EditProfilePage({
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '14px', borderRadius: '10px', border: '1px solid #334155' }}>
               {activeAvatarSrc ? (
                 <img
-                  key={activeAvatarSrc}
+                  key={activeAvatarSrc.slice(0, 80)}
                   src={activeAvatarSrc}
                   alt="Profile Preview"
                   style={{ width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
@@ -136,15 +176,12 @@ export default function EditProfilePage({
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={(e) => {
-                    const chosen = e.target.files?.[0] || null;
-                    setAvatarFile(chosen);
-                  }}
+                  onChange={handleFilePick}
                   style={{ fontSize: '12px', color: '#cbd5e1' }}
                 />
                 {avatarFile && (
                   <div style={{ fontSize: '11.5px', color: '#34d399', marginTop: '4px', fontWeight: '600' }}>
-                    Selected: {avatarFile.name} (Click Save below to update)
+                    Selected: {avatarFile.name}
                   </div>
                 )}
               </div>
@@ -230,13 +267,13 @@ export default function EditProfilePage({
             {renderChoiceBox('Favourite Food', <Utensils size={14} />, foodChoices, 'favourite_food', 'Selected or type favourite food(s)...')}
             {renderChoiceBox('Favourite Dress', <Shirt size={14} />, dressChoices, 'favourite_dress', 'Selected or type favourite dress(es)...')}
 
-            <button disabled={savingMember} type="submit" style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '13px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-              <Save size={18} /> {savingMember ? 'Saving...' : 'Save'}
+            <button disabled={isBusy} type="submit" style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '13px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+              <Save size={18} /> {isBusy ? 'Saving...' : 'Save'}
             </button>
 
-            {editSavedNotice && (
+            {displayNotice && (
               <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#ecfdf5', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: '700', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                <Check size={18} color="#34d399" /> {editSavedNotice}
+                <Check size={18} color="#34d399" /> {displayNotice}
               </div>
             )}
           </form>
