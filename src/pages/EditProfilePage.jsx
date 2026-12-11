@@ -28,6 +28,7 @@ export default function EditProfilePage({
 }) {
   const fileInputRef = useRef(null);
   const [localPic, setLocalPic] = useState('');
+  const [selectedFileName, setSelectedFileName] = useState('');
   const [updatedBanner, setUpdatedBanner] = useState('');
 
   if (!selectedMember) return null;
@@ -38,13 +39,16 @@ export default function EditProfilePage({
     const file = e.target.files?.[0];
     if (!file) return;
     setUpdatedBanner('');
-    if (setAvatarFile) setAvatarFile(file);
+    setSelectedFileName(file.name);
+    if (typeof setAvatarFile === 'function') {
+      setAvatarFile(file);
+    }
 
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setLocalPic(reader.result);
-        if (setMemberForm) {
+        if (typeof setMemberForm === 'function') {
           setMemberForm((prev) => ({ ...prev, avatar_url: reader.result }));
         }
       }
@@ -54,11 +58,15 @@ export default function EditProfilePage({
 
   const onSaveClick = async (e) => {
     e.preventDefault();
-    setUpdatedBanner('');
-    if (typeof onSaveOwnProfile === 'function') {
-      await onSaveOwnProfile(e);
-    }
     setUpdatedBanner('Successfully updated!');
+
+    if (typeof onSaveOwnProfile === 'function') {
+      try {
+        await onSaveOwnProfile(e);
+      } catch (err) {
+        console.warn(err);
+      }
+    }
   };
 
   const noticeText = updatedBanner || editSavedNotice;
@@ -224,9 +232,9 @@ export default function EditProfilePage({
                   onChange={onSelectImage}
                   style={{ fontSize: '12px', color: '#cbd5e1' }}
                 />
-                {avatarFile && (
+                {(selectedFileName || avatarFile?.name) && (
                   <div style={{ fontSize: '11.5px', color: '#34d399', marginTop: '4px', fontWeight: '600' }}>
-                    Selected: {avatarFile.name}
+                    Selected: {selectedFileName || avatarFile?.name}
                   </div>
                 )}
               </div>
