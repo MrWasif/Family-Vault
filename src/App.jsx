@@ -147,6 +147,7 @@ export default function App() {
   const [isFamilyCreator, setIsFamilyCreator] = useState(Boolean(initialSession.isFamilyCreator));
   const [vaultError, setVaultError] = useState('');
   const [familyName, setFamilyName] = useState(initialSession.familyName || 'Our Beloved Family');
+  const [familyAvatarUrl, setFamilyAvatarUrl] = useState(initialSession.familyAvatarUrl || '');
   const [activeFamilyTag, setActiveFamilyTag] = useState(initialSession.activeFamilyTag || '');
 
   const [registeredFamilies, setRegisteredFamilies] = useState(() => {
@@ -234,6 +235,7 @@ export default function App() {
             loggedInMemberId,
             isFamilyCreator,
             familyName,
+            familyAvatarUrl,
             activeFamilyTag,
             selectedMemberId,
             selectedMemberFallback,
@@ -251,6 +253,7 @@ export default function App() {
     loggedInMemberId,
     isFamilyCreator,
     familyName,
+    familyAvatarUrl,
     activeFamilyTag,
     selectedMemberId,
     selectedMemberFallback,
@@ -413,6 +416,7 @@ export default function App() {
     persistVaultCredentials(memberIdInput, famRegSecretKey.trim(), famRegName.trim(), newTag);
 
     setFamilyName(famRegName.trim());
+    setFamilyAvatarUrl(familyAvatarUrl);
     setActiveFamilyTag(newTag);
     setRegForm((prev) => ({ ...prev, family_tag: newTag }));
     setCurrentUser({ ...currentUser, family_name: famRegName.trim(), secret_key_hash: secretHash, security_hint: secretHash });
@@ -518,6 +522,7 @@ export default function App() {
     persistVaultCredentials(cleanedCode, secretKeyInput.trim(), matchedMember.full_name, memberFamTag);
     setActiveFamilyTag(memberFamTag);
     setFamilyName(matchedFamObj?.name || currentUser.family_name || 'Our Beloved Family');
+    setFamilyAvatarUrl(matchedFamObj?.avatarUrl || '');
     setIsFamilyCreator(true);
     setLoggedInMemberId(matchedMember.id);
     setIsAuthorized(true);
@@ -532,6 +537,44 @@ export default function App() {
     const updatedList = registeredFamilies.map((f) => (normalizeTag(f.tag) === activeFamilyTag ? { ...f, name: newName } : f));
     saveFamiliesList(updatedList);
     if (currentUser.id) await supabase.from('app_users').update({ family_name: newName }).eq('id', currentUser.id);
+  };
+
+  const handleUpdateFamilyProfile = async ({ name, avatarFile: newFamPhoto, previewUrl }) => {
+    if (!isFamilyCreator) return;
+    const cleanedName = (name || '').trim();
+    if (!cleanedName) return;
+
+    let nextAvatar = previewUrl || familyAvatarUrl || '';
+    if (newFamPhoto) {
+      try {
+        const fileExt = newFamPhoto.name.split('.').pop();
+        const fileName = `family-${activeFamilyTag || 'vault'}-${Date.now()}.${fileExt}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('kinvault-media')
+          .upload(fileName, newFamPhoto, { cacheControl: '0', upsert: true });
+        if (!uploadErr) {
+          const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
+          nextAvatar = `${urlData.publicUrl}?t=${Date.now()}`;
+        } else {
+          nextAvatar = await fileToDataUrl(newFamPhoto);
+        }
+      } catch {
+        nextAvatar = await fileToDataUrl(newFamPhoto);
+      }
+    }
+
+    setFamilyName(cleanedName);
+    setFamilyAvatarUrl(nextAvatar);
+
+    const updatedList = registeredFamilies.map((f) =>
+      normalizeTag(f.tag) === activeFamilyTag ? { ...f, name: cleanedName, avatarUrl: nextAvatar } : f
+    );
+    saveFamiliesList(updatedList);
+    persistVaultCredentials(memberIdInput, secretKeyInput, cleanedName, activeFamilyTag);
+
+    if (currentUser.id) {
+      await supabase.from('app_users').update({ family_name: cleanedName }).eq('id', currentUser.id);
+    }
   };
 
   const handleUpdateSecretKey = async (e) => {
@@ -956,7 +999,9 @@ export default function App() {
         {activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
           <FamilyVaultDashboardPage
             familyName={familyName}
+            familyAvatarUrl={familyAvatarUrl}
             onUpdateFamilyName={handleUpdateFamilyName}
+            onUpdateFamilyProfile={handleUpdateFamilyProfile}
             isFamilyCreator={isFamilyCreator}
             loggedInMemberId={loggedInMemberId}
             members={activeFamilyMembers}
