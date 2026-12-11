@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Camera, Copy, Check, Mail, UserPlus, AlertCircle } from 'lucide-react';
+import { Camera, Copy, Check, Mail, UserPlus, AlertCircle, KeyRound } from 'lucide-react';
 
 export default function MemberRegistrationPage({
   congratsData,
@@ -28,7 +28,7 @@ export default function MemberRegistrationPage({
 
   const buildGmailSaveText = (data) => {
     return [
-      'Family Vault - New Member ID Details',
+      'Family Vault - Confidential Member ID Details',
       `Family Name: ${data.familyName || 'Family Vault'}`,
       `Name: ${data.name}${data.username ? ` (@${data.username})` : ''}`,
       `Member ID: ${data.memberCode}`,
@@ -75,7 +75,7 @@ export default function MemberRegistrationPage({
               Welcome, {congratsData.name}!
             </h2>
             <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-              Save your personal Member ID to enter your family vault anytime.
+              Save your personal Member ID to enter <strong>{congratsData.familyName}</strong> anytime.
             </p>
           </div>
 
@@ -185,11 +185,11 @@ export default function MemberRegistrationPage({
       >
         <div style={{ marginBottom: '20px' }}>
           <div style={{ fontSize: '12px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-            <UserPlus size={15} /> New Member Setup
+            <UserPlus size={15} /> Confidential Member Setup
           </div>
           <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>Member Registration</h2>
           <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#94a3b8' }}>
-            Register under your family to get a unique Member ID.
+            Select your family and enter its unique 5-character Secret Key to generate your Member ID.
           </p>
         </div>
 
@@ -214,13 +214,14 @@ export default function MemberRegistrationPage({
         )}
 
         <form onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
-          {Array.isArray(registeredFamilies) && registeredFamilies.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
               <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
-                Select Registered Family:
+                Select Family:
               </label>
               <select
-                value={regForm.family_tag || activeFamilyTag || registeredFamilies[0]?.tag || ''}
+                required
+                value={regForm.family_tag || activeFamilyTag || registeredFamilies?.[0]?.tag || ''}
                 onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
                 style={{
                   width: '100%',
@@ -232,14 +233,48 @@ export default function MemberRegistrationPage({
                   fontSize: '14px'
                 }}
               >
-                {registeredFamilies.map((fam) => (
+                {(registeredFamilies || []).map((fam) => (
                   <option key={fam.tag} value={fam.tag}>
                     {fam.name}
                   </option>
                 ))}
               </select>
             </div>
-          )}
+
+            <div>
+              <label
+                style={{
+                  fontSize: '12.5px',
+                  color: '#cbd5e1',
+                  fontWeight: '600',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  marginBottom: '6px'
+                }}
+              >
+                <KeyRound size={13} color="#fbbf24" /> Family Secret Key (5 chars):
+              </label>
+              <input
+                type="password"
+                required
+                maxLength={5}
+                autoComplete="new-password"
+                placeholder="Enter family secret key"
+                value={regForm.family_secret_key || ''}
+                onChange={(e) => setRegForm({ ...regForm, family_secret_key: e.target.value })}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#0f172a',
+                  border: '1px solid #fbbf24',
+                  color: '#ffffff'
+                }}
+              />
+            </div>
+          </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
