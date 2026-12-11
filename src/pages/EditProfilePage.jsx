@@ -53,9 +53,6 @@ export default function EditProfilePage({
       setAvatarFile(file);
     }
 
-    const blobUrl = URL.createObjectURL(file);
-    setAvatarPreview(blobUrl);
-
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -174,20 +171,7 @@ export default function EditProfilePage({
             </div>
 
             {finalStatus && (
-              <div
-                style={{
-                  backgroundColor: '#064e3b',
-                  border: '1px solid #10b981',
-                  color: '#6ee7b7',
-                  padding: '8px 14px',
-                  borderRadius: '10px',
-                  fontSize: '13.5px',
-                  fontWeight: '800',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
+              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#6ee7b7', padding: '8px 14px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Check size={17} /> {finalStatus}
               </div>
             )}
@@ -264,13 +248,29 @@ export default function EditProfilePage({
                   type="file"
                   accept="image/*"
                   onChange={handleAvatarSelect}
-                  style={{ fontSize: '12px', color: '#cbd5e1' }}
+                  style={{ display: 'none' }}
                 />
-                {(avatarFileName || avatarFile?.name) && (
-                  <div style={{ fontSize: '11.5px', color: '#34d399', marginTop: '4px', fontWeight: '700' }}>
-                    File read successfully: {avatarFileName || avatarFile?.name}
-                  </div>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    style={{
+                      backgroundColor: '#1e293b',
+                      border: '1px solid #38bdf8',
+                      color: '#38bdf8',
+                      padding: '7px 14px',
+                      borderRadius: '8px',
+                      fontSize: '12.5px',
+                      fontWeight: '700',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Choose Picture
+                  </button>
+                  <span style={{ fontSize: '12px', color: avatarFileName || avatarFile?.name ? '#34d399' : '#94a3b8', fontWeight: '600' }}>
+                    {avatarFileName || avatarFile?.name || 'No picture chosen yet'}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -435,13 +435,29 @@ export default function EditProfilePage({
                 accept="image/*,video/*"
                 required
                 onChange={handleMemoryFileSelect}
-                style={{ color: '#cbd5e1' }}
+                style={{ display: 'none' }}
               />
-              {memoryFileName && (
-                <div style={{ fontSize: '11.5px', color: '#34d399', fontWeight: '600' }}>
-                  File read successfully: {memoryFileName}
-                </div>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => memoryInputRef.current?.click()}
+                  style={{
+                    backgroundColor: '#1e293b',
+                    border: '1px solid #38bdf8',
+                    color: '#38bdf8',
+                    padding: '7px 14px',
+                    borderRadius: '8px',
+                    fontSize: '12.5px',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Choose File
+                </button>
+                <span style={{ fontSize: '12px', color: memoryFileName ? '#34d399' : '#94a3b8', fontWeight: '600' }}>
+                  {memoryFileName || 'No file chosen yet'}
+                </span>
+              </div>
               <button disabled={uploading} type="submit" style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>
                 {uploading ? 'Uploading...' : 'Upload Picture'}
               </button>
