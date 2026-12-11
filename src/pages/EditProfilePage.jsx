@@ -27,56 +27,60 @@ export default function EditProfilePage({
   uploading
 }) {
   const fileInputRef = useRef(null);
-  const [localPreview, setLocalPreview] = useState('');
-  const [localSavedMsg, setLocalSavedMsg] = useState('');
-  const [localSaving, setLocalSaving] = useState(false);
+  const [previewSrc, setPreviewSrc] = useState('');
+  const [savedBanner, setSavedBanner] = useState('');
+  const [submittingNow, setSubmittingNow] = useState(false);
 
   if (!selectedMember) return null;
 
-  const activeAvatarSrc =
-    localPreview ||
-    memberForm.avatar_url ||
-    selectedMember.avatar_url ||
+  const currentAvatar =
+    previewSrc ||
+    memberForm?.avatar_url ||
+    selectedMember?.avatar_url ||
     '';
 
-  const handleFilePick = (e) => {
-    const file = e.target.files?.[0] || null;
+  const handlePhotoChange = (e) => {
+    const file = e.target.files?.[0];
     if (!file) return;
-    setAvatarFile(file);
-    setLocalSavedMsg('');
+    setSavedBanner('');
+    if (typeof setAvatarFile === 'function') {
+      setAvatarFile(file);
+    }
 
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setLocalPreview(reader.result);
-        setMemberForm((prev) => ({ ...prev, avatar_url: reader.result }));
+        setPreviewSrc(reader.result);
+        if (typeof setMemberForm === 'function') {
+          setMemberForm((prev) => ({ ...prev, avatar_url: reader.result }));
+        }
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleFormSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setLocalSaving(true);
-    setLocalSavedMsg('');
+    setSubmittingNow(true);
+    setSavedBanner('');
 
     try {
       if (typeof onSaveOwnProfile === 'function') {
         await onSaveOwnProfile(e);
       }
     } catch (err) {
-      console.warn('Save warning:', err);
+      console.warn(err);
     } finally {
-      setLocalSaving(false);
-      setLocalSavedMsg('Successfully updated!');
+      setSubmittingNow(false);
+      setSavedBanner('Successfully updated!');
     }
   };
 
-  const displayNotice = localSavedMsg || editSavedNotice;
-  const isBusy = localSaving || savingMember;
+  const statusText = savedBanner || editSavedNotice;
+  const isSaving = submittingNow || Boolean(savingMember);
 
   const renderChoiceBox = (label, icon, choices, fieldKey, placeholder) => {
-    const currentVal = memberForm[fieldKey] || '';
+    const currentVal = memberForm?.[fieldKey] || '';
     const selectedList = currentVal.split(',').map((s) => s.trim()).filter(Boolean);
 
     return (
@@ -92,8 +96,22 @@ export default function EditProfilePage({
               <button
                 key={choice}
                 type="button"
-                onClick={() => setMemberForm({ ...memberForm, [fieldKey]: toggleChoiceValue(currentVal, choice) })}
-                style={{ padding: '5px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '600', cursor: 'pointer', border: active ? '1px solid #38bdf8' : '1px solid #475569', backgroundColor: active ? '#0284c7' : '#1e293b', color: '#ffffff' }}
+                onClick={() =>
+                  setMemberForm((prev) => ({
+                    ...prev,
+                    [fieldKey]: toggleChoiceValue(prev?.[fieldKey] || '', choice)
+                  }))
+                }
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: '999px',
+                  fontSize: '11.5px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  border: active ? '1px solid #38bdf8' : '1px solid #475569',
+                  backgroundColor: active ? '#0284c7' : '#1e293b',
+                  color: '#ffffff'
+                }}
               >
                 {active ? '✓ ' : '+ '}{choice}
               </button>
@@ -105,8 +123,17 @@ export default function EditProfilePage({
           type="text"
           placeholder={placeholder}
           value={currentVal}
-          onChange={(e) => setMemberForm({ ...memberForm, [fieldKey]: e.target.value })}
-          style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #38bdf8', color: '#ffffff', fontSize: '13.5px' }}
+          onChange={(e) => setMemberForm((prev) => ({ ...prev, [fieldKey]: e.target.value }))}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: '10px 12px',
+            borderRadius: '8px',
+            backgroundColor: '#1e293b',
+            border: '1px solid #38bdf8',
+            color: '#ffffff',
+            fontSize: '13.5px'
+          }}
         />
       </div>
     );
@@ -115,23 +142,45 @@ export default function EditProfilePage({
   return (
     <div style={{ maxWidth: '760px', margin: '0 auto' }}>
       <div style={{ display: 'grid', gap: '24px' }}>
-        <div style={{ backgroundColor: '#1e293b', border: selectedIsGolden ? '2px solid #fbbf24' : '1px solid #10b981', borderRadius: '16px', padding: '26px' }}>
+        <div
+          style={{
+            backgroundColor: '#1e293b',
+            border: selectedIsGolden ? '2px solid #fbbf24' : '1px solid #10b981',
+            borderRadius: '16px',
+            padding: '26px'
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '18px' }}>
             <div>
               <div style={{ fontSize: '12px', color: selectedIsGolden ? '#fbbf24' : '#34d399', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
                 <ShieldCheck size={15} /> Verified Access
               </div>
-              <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>Edit Profile — {memberForm.full_name || selectedMember.full_name}</h2>
+              <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>
+                Edit Profile — {memberForm?.full_name || selectedMember?.full_name}
+              </h2>
             </div>
 
-            {displayNotice && (
-              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#6ee7b7', padding: '8px 14px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Check size={17} /> {displayNotice}
+            {statusText && (
+              <div
+                style={{
+                  backgroundColor: '#064e3b',
+                  border: '1px solid #10b981',
+                  color: '#6ee7b7',
+                  padding: '8px 14px',
+                  borderRadius: '10px',
+                  fontSize: '13.5px',
+                  fontWeight: '800',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Check size={17} /> {statusText}
               </div>
             )}
           </div>
 
-          <form onSubmit={handleFormSubmit} style={{ display: 'grid', gap: '16px' }}>
+          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px' }}>
             {!selectedIsGolden && (
               <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
@@ -140,16 +189,42 @@ export default function EditProfilePage({
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <button
                     type="button"
-                    onClick={() => setMemberForm({ ...memberForm, is_public: false })}
-                    style={{ padding: '10px', borderRadius: '8px', border: !memberForm.is_public ? '2px solid #fbbf24' : '1px solid #334155', backgroundColor: !memberForm.is_public ? '#291d06' : '#1e293b', color: !memberForm.is_public ? '#fde68a' : '#94a3b8', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    onClick={() => setMemberForm((prev) => ({ ...prev, is_public: false }))}
+                    style={{
+                      padding: '10px',
+                      borderRadius: '8px',
+                      border: !memberForm?.is_public ? '2px solid #fbbf24' : '1px solid #334155',
+                      backgroundColor: !memberForm?.is_public ? '#291d06' : '#1e293b',
+                      color: !memberForm?.is_public ? '#fde68a' : '#94a3b8',
+                      fontWeight: '700',
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px'
+                    }}
                   >
                     <Lock size={15} /> Private (Family Only)
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setMemberForm({ ...memberForm, is_public: true })}
-                    style={{ padding: '10px', borderRadius: '8px', border: memberForm.is_public ? '2px solid #10b981' : '1px solid #334155', backgroundColor: memberForm.is_public ? '#064e3b' : '#1e293b', color: memberForm.is_public ? '#6ee7b7' : '#94a3b8', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    onClick={() => setMemberForm((prev) => ({ ...prev, is_public: true }))}
+                    style={{
+                      padding: '10px',
+                      borderRadius: '8px',
+                      border: memberForm?.is_public ? '2px solid #10b981' : '1px solid #334155',
+                      backgroundColor: memberForm?.is_public ? '#064e3b' : '#1e293b',
+                      color: memberForm?.is_public ? '#6ee7b7' : '#94a3b8',
+                      fontWeight: '700',
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px'
+                    }}
                   >
                     <Globe size={15} /> Public (Everyone)
                   </button>
@@ -158,10 +233,10 @@ export default function EditProfilePage({
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '14px', borderRadius: '10px', border: '1px solid #334155' }}>
-              {activeAvatarSrc ? (
+              {currentAvatar ? (
                 <img
-                  key={activeAvatarSrc.slice(0, 80)}
-                  src={activeAvatarSrc}
+                  key={currentAvatar.slice(0, 60)}
+                  src={currentAvatar}
                   alt="Profile Preview"
                   style={{ width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
                 />
@@ -176,7 +251,7 @@ export default function EditProfilePage({
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={handleFilePick}
+                  onChange={handlePhotoChange}
                   style={{ fontSize: '12px', color: '#cbd5e1' }}
                 />
                 {avatarFile && (
@@ -190,90 +265,142 @@ export default function EditProfilePage({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '12px', color: '#94a3b8' }}>Full Name:</label>
-                <input required value={memberForm.full_name} onChange={(e) => setMemberForm({ ...memberForm, full_name: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }} />
+                <input
+                  required
+                  value={memberForm?.full_name || ''}
+                  onChange={(e) => setMemberForm((prev) => ({ ...prev, full_name: e.target.value }))}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
+                />
               </div>
               <div>
                 <label style={{ fontSize: '12px', color: '#94a3b8' }}>Date of Birth:</label>
-                <input type="date" value={memberForm.birth_date} onChange={(e) => setMemberForm({ ...memberForm, birth_date: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }} />
+                <input
+                  type="date"
+                  value={memberForm?.birth_date || ''}
+                  onChange={(e) => setMemberForm((prev) => ({ ...prev, birth_date: e.target.value }))}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
+                />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '12px', color: '#94a3b8' }}>Father&apos;s Name:</label>
-                <input value={memberForm.father_name} onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }} />
+                <input
+                  value={memberForm?.father_name || ''}
+                  onChange={(e) => setMemberForm((prev) => ({ ...prev, father_name: e.target.value }))}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
+                />
               </div>
               <div>
                 <label style={{ fontSize: '12px', color: '#94a3b8' }}>Mother&apos;s Name:</label>
-                <input value={memberForm.mother_name} onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }} />
+                <input
+                  value={memberForm?.mother_name || ''}
+                  onChange={(e) => setMemberForm((prev) => ({ ...prev, mother_name: e.target.value }))}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }}
+                />
               </div>
             </div>
 
-            <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '16px', display: 'grid', gap: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                <label style={{ fontSize: '13.5px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Sparkles size={16} /> Special Dates &amp; Descriptions
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setSpecialDatesList([...specialDatesList, { date: '', description: '' }])}
-                  style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
-                >
-                  <Plus size={14} /> Add Another Special Date
-                </button>
-              </div>
-
-              {specialDatesList.map((entry, index) => (
-                <div key={index} style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'grid', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '12px', color: '#fbbf24', fontWeight: '700' }}>Special Date #{index + 1}</span>
-                    {specialDatesList.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setSpecialDatesList(specialDatesList.filter((_, i) => i !== index))}
-                        style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11.5px' }}
-                      >
-                        <Trash2 size={13} /> Remove
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Enter special date (e.g., 29 September 2023)"
-                    value={entry.date}
-                    onChange={(e) => {
-                      const updated = [...specialDatesList];
-                      updated[index].date = e.target.value;
-                      setSpecialDatesList(updated);
-                    }}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #475569', color: '#fff', fontSize: '13px' }}
-                  />
-                  <textarea
-                    rows={2}
-                    placeholder="Write description about this special date..."
-                    value={entry.description}
-                    onChange={(e) => {
-                      const updated = [...specialDatesList];
-                      updated[index].description = e.target.value;
-                      setSpecialDatesList(updated);
-                    }}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #475569', color: '#fff', fontSize: '13px' }}
-                  />
+            {Array.isArray(specialDatesList) && (
+              <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '16px', display: 'grid', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <label style={{ fontSize: '13.5px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Sparkles size={16} /> Special Dates &amp; Descriptions
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setSpecialDatesList([...specialDatesList, { date: '', description: '' }])}
+                    style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+                  >
+                    <Plus size={14} /> Add Another Special Date
+                  </button>
                 </div>
-              ))}
-            </div>
 
-            {renderChoiceBox('Favourite Colour', <Palette size={14} />, colourChoices, 'favourite_colour', 'Selected or type favourite colour(s)...')}
-            {renderChoiceBox('Favourite Food', <Utensils size={14} />, foodChoices, 'favourite_food', 'Selected or type favourite food(s)...')}
-            {renderChoiceBox('Favourite Dress', <Shirt size={14} />, dressChoices, 'favourite_dress', 'Selected or type favourite dress(es)...')}
+                {specialDatesList.map((entry, index) => (
+                  <div key={index} style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'grid', gap: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: '#fbbf24', fontWeight: '700' }}>Special Date #{index + 1}</span>
+                      {specialDatesList.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setSpecialDatesList(specialDatesList.filter((_, i) => i !== index))}
+                          style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11.5px' }}
+                        >
+                          <Trash2 size={13} /> Remove
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Enter special date (e.g., 29 September 2023)"
+                      value={entry.date || ''}
+                      onChange={(e) => {
+                        const updated = [...specialDatesList];
+                        updated[index] = { ...updated[index], date: e.target.value };
+                        setSpecialDatesList(updated);
+                      }}
+                      style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #475569', color: '#fff', fontSize: '13px' }}
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="Write description about this special date..."
+                      value={entry.description || ''}
+                      onChange={(e) => {
+                        const updated = [...specialDatesList];
+                        updated[index] = { ...updated[index], description: e.target.value };
+                        setSpecialDatesList(updated);
+                      }}
+                      style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #475569', color: '#fff', fontSize: '13px' }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
-            <button disabled={isBusy} type="submit" style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '13px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-              <Save size={18} /> {isBusy ? 'Saving...' : 'Save'}
+            {renderChoiceBox('Favourite Colour', <Palette size={14} />, colourChoices || [], 'favourite_colour', 'Selected or type favourite colour(s)...')}
+            {renderChoiceBox('Favourite Food', <Utensils size={14} />, foodChoices || [], 'favourite_food', 'Selected or type favourite food(s)...')}
+            {renderChoiceBox('Favourite Dress', <Shirt size={14} />, dressChoices || [], 'favourite_dress', 'Selected or type favourite dress(es)...')}
+
+            <button
+              disabled={isSaving}
+              type="submit"
+              style={{
+                backgroundColor: '#10b981',
+                color: '#064e3b',
+                border: 'none',
+                padding: '13px',
+                borderRadius: '10px',
+                fontSize: '15px',
+                fontWeight: '800',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}
+            >
+              <Save size={18} /> {isSaving ? 'Saving...' : 'Save'}
             </button>
 
-            {displayNotice && (
-              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#ecfdf5', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: '700', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                <Check size={18} color="#34d399" /> {displayNotice}
+            {statusText && (
+              <div
+                style={{
+                  backgroundColor: '#064e3b',
+                  border: '1px solid #10b981',
+                  color: '#ecfdf5',
+                  padding: '12px 16px',
+                  borderRadius: '10px',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  textAlign: 'center',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                <Check size={18} color="#34d399" /> {statusText}
               </div>
             )}
           </form>
@@ -282,24 +409,37 @@ export default function EditProfilePage({
         <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
             <h3 style={{ margin: 0, fontSize: '17px', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ImageIcon size={18} color="#38bdf8" /> Pictures ({memberPhotos.length})
+              <ImageIcon size={18} color="#38bdf8" /> Pictures ({memberPhotos?.length || 0})
             </h3>
-            <button type="button" onClick={() => setShowAddMemory(!showAddMemory)} style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={() => setShowAddMemory(!showAddMemory)}
+              style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
               <Plus size={16} /> Add Picture
             </button>
           </div>
 
           {showAddMemory && (
-            <form onSubmit={(e) => onUploadMemory(e, selectedMember.id)} style={{ backgroundColor: '#0f172a', padding: '16px', borderRadius: '12px', marginBottom: '16px', display: 'grid', gap: '10px', border: '1px solid #334155' }}>
-              <input required placeholder="Picture Caption / Title" value={memoryForm.title} onChange={(e) => setMemoryForm({ ...memoryForm, title: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #475569', color: '#fff' }} />
-              <input type="file" accept="image/*,video/*" required onChange={(e) => setMediaFile(e.target.files[0])} style={{ color: '#cbd5e1' }} />
+            <form
+              onSubmit={(e) => onUploadMemory(e, selectedMember.id)}
+              style={{ backgroundColor: '#0f172a', padding: '16px', borderRadius: '12px', marginBottom: '16px', display: 'grid', gap: '10px', border: '1px solid #334155' }}
+            >
+              <input
+                required
+                placeholder="Picture Caption / Title"
+                value={memoryForm?.title || ''}
+                onChange={(e) => setMemoryForm((prev) => ({ ...prev, title: e.target.value }))}
+                style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #475569', color: '#fff' }}
+              />
+              <input type="file" accept="image/*,video/*" required onChange={(e) => setMediaFile(e.target.files?.[0] || null)} style={{ color: '#cbd5e1' }} />
               <button disabled={uploading} type="submit" style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>
                 {uploading ? 'Uploading...' : 'Upload Picture'}
               </button>
             </form>
           )}
 
-          {memberPhotos.length > 0 && (
+          {Array.isArray(memberPhotos) && memberPhotos.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
               {memberPhotos.map((p) => (
                 <div key={p.id} style={{ backgroundColor: '#0f172a', borderRadius: '10px', overflow: 'hidden', border: '1px solid #334155' }}>
