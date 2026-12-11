@@ -177,6 +177,7 @@ export default function App() {
   const [selectedMemberFallback, setSelectedMemberFallback] = useState(initialSession.selectedMemberFallback || null);
   const [grandparentRolePreset, setGrandparentRolePreset] = useState('Grandfather');
   const [viewMode, setViewMode] = useState(initialSession.viewMode || 'list');
+  const [editReturnView, setEditReturnView] = useState('details');
 
   const [followedIds, setFollowedIds] = useState([]);
   const [lovedIds, setLovedIds] = useState([]);
@@ -419,7 +420,7 @@ export default function App() {
         return setRegError('Photo upload failed: ' + uploadErr.message);
       }
       const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
-      finalAvatarUrl = urlData.publicUrl;
+      finalAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
     }
 
     const generatedCode = generateUniqueMemberId();
@@ -457,7 +458,6 @@ export default function App() {
     e.preventDefault();
     setVaultError('');
 
-    await fetchData();
     const { data: latestMembers } = await supabase
       .from('family_members')
       .select('*')
@@ -584,7 +584,7 @@ export default function App() {
         return alert('Photo upload failed: ' + uploadErr.message);
       }
       const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
-      finalAvatarUrl = urlData.publicUrl;
+      finalAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
     }
 
     const cleanedDates = specialDatesList.filter((item) => item.date.trim() || item.description.trim());
@@ -616,24 +616,26 @@ export default function App() {
     }
   };
 
-  const openEditOwnProfilePage = (member) => {
+  const openEditOwnProfilePage = (member, returnTarget = 'details') => {
     if (!canEditMember(member)) return;
-    setSelectedMemberId(member.id);
-    setSelectedMemberFallback(member);
+    const latestFromDb = members.find((m) => m.id === member.id) || member;
+    setEditReturnView(returnTarget);
+    setSelectedMemberId(latestFromDb.id);
+    setSelectedMemberFallback(latestFromDb);
     setEditSavedNotice('');
-    setSpecialDatesList(parseSpecialDatesList(member));
+    setSpecialDatesList(parseSpecialDatesList(latestFromDb));
     setMemberForm({
-      full_name: member.full_name || '',
-      relation: member.relation || `Family Member::${activeFamilyTag}`,
-      gender: member.gender || 'Male',
-      father_name: member.father_name || '',
-      mother_name: member.mother_name || '',
-      birth_date: member.birth_date || '',
-      favourite_colour: member.favourite_colour || '',
-      favourite_food: member.favourite_food || '',
-      favourite_dress: member.favourite_dress || '',
-      is_public: Boolean(member.is_public),
-      avatar_url: member.avatar_url || ''
+      full_name: latestFromDb.full_name || '',
+      relation: latestFromDb.relation || `Family Member::${activeFamilyTag}`,
+      gender: latestFromDb.gender || 'Male',
+      father_name: latestFromDb.father_name || '',
+      mother_name: latestFromDb.mother_name || '',
+      birth_date: latestFromDb.birth_date || '',
+      favourite_colour: latestFromDb.favourite_colour || '',
+      favourite_food: latestFromDb.favourite_food || '',
+      favourite_dress: latestFromDb.favourite_dress || '',
+      is_public: Boolean(latestFromDb.is_public),
+      avatar_url: latestFromDb.avatar_url || ''
     });
     setAvatarFile(null);
     setShowAddMemory(false);
@@ -644,18 +646,21 @@ export default function App() {
     e.preventDefault();
     if (!selectedMember || !canEditMember(selectedMember)) return;
     setSavingMember(true);
-    let finalAvatarUrl = memberForm.avatar_url;
+    let finalAvatarUrl = memberForm.avatar_url || selectedMember.avatar_url || '';
 
     if (avatarFile) {
       const fileExt = avatarFile.name.split('.').pop();
-      const fileName = `avatar-${Date.now()}.${fileExt}`;
-      const { error: uploadErr } = await supabase.storage.from('kinvault-media').upload(fileName, avatarFile);
+      const fileName = `avatar-${selectedMember.id}-${Date.now()}.${fileExt}`;
+      const { error: uploadErr } = await supabase.storage.from('kinvault-media').upload(fileName, avatarFile, {
+        cacheControl: '0',
+        upsert: true
+      });
       if (uploadErr) {
         setSavingMember(false);
         return alert('Photo upload failed: ' + uploadErr.message);
       }
       const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
-      finalAvatarUrl = urlData.publicUrl;
+      finalAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
     }
 
     const cleanedDates = specialDatesList.filter((item) => item.date.trim() || item.description.trim());
@@ -677,16 +682,22 @@ export default function App() {
       avatar_url: finalAvatarUrl
     };
 
-    const { error } = await supabase.from('family_members').update(payload).eq('id', selectedMember.id);
+    const { data: updatedRows, error } = await supabase
+      .from('family_members')
+      .update(payload)
+      .eq('id', selectedMember.id)
+      .select();
+
     setSavingMember(false);
 
     if (!error) {
-      const updated = { ...selectedMember, ...payload };
+      const updated = updatedRows?.[0] ? { ...selectedMember, ...updatedRows[0] } : { ...selectedMember, ...payload };
+      setMemberForm((prev) => ({ ...prev, ...payload, avatar_url: finalAvatarUrl }));
       setSelectedMemberFallback(updated);
-      setMembers(members.map((m) => (m.id === selectedMember.id ? updated : m)));
+      setMembers((prev) => prev.map((m) => (m.id === selectedMember.id ? updated : m)));
       setAvatarFile(null);
-      setEditSavedNotice('Your information has been saved!');
-      setTimeout(() => setEditSavedNotice(''), 2500);
+      await fetchData();
+      setEditSavedNotice('Successfully updated!');
     } else {
       alert('Error saving profile: ' + error.message);
     }
@@ -713,7 +724,7 @@ export default function App() {
       event_date: memoryForm.event_date || null,
       uploaded_by: `${currentUser.username}::${activeFamilyTag}`,
       member_id: targetMemberId || null,
-      media_url: urlData.publicUrl,
+      media_url: `${urlData.publicUrl}?t=${Date.now()}`,
       media_type: mediaType
     }]);
 
@@ -721,7 +732,8 @@ export default function App() {
     setMemoryForm({ title: '', description: '', event_date: '', uploaded_by: '' });
     setMediaFile(null);
     setShowAddMemory(false);
-    fetchData();
+    await fetchData();
+    setEditSavedNotice('Successfully updated!');
   };
 
   const activeFamilyMembers = members
@@ -914,7 +926,7 @@ export default function App() {
             memories={activeFamilyMemories}
             onSelectMember={handleOpenMemberProfile}
             onOpenAddGrandparent={openAddGrandparentPage}
-            onOpenEditOwnProfile={openEditOwnProfilePage}
+            onOpenEditOwnProfile={(m) => openEditOwnProfilePage(m, 'list')}
             showAddMemory={showAddMemory}
             setShowAddMemory={setShowAddMemory}
             memoryForm={memoryForm}
@@ -977,7 +989,7 @@ export default function App() {
               selectedIsGolden={selectedIsGolden}
               isAuthorized={isAuthorized}
               canEditMember={canEditMember}
-              onEditMember={openEditOwnProfilePage}
+              onEditMember={(m) => openEditOwnProfilePage(m, 'details')}
               showPicturesPanel={showPicturesPanel}
               setShowPicturesPanel={setShowPicturesPanel}
               memberPhotos={memberPhotos}
@@ -1014,7 +1026,13 @@ export default function App() {
               setMediaFile={setMediaFile}
               uploading={uploading}
             />
-            <BottomBackBar onClick={() => setViewMode('list')} />
+            <BottomBackBar
+              onClick={async () => {
+                setEditSavedNotice('');
+                await fetchData();
+                setViewMode(editReturnView === 'details' ? 'details' : 'list');
+              }}
+            />
           </div>
         )}
 

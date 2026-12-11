@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Camera, Check, Plus, Sparkles, Palette, Utensils, Shirt, Image as ImageIcon, Save, ShieldCheck, Trash2, Globe, Lock } from 'lucide-react';
 
 export default function EditProfilePage({
@@ -26,7 +26,13 @@ export default function EditProfilePage({
   setMediaFile,
   uploading
 }) {
+  const fileInputRef = useRef(null);
+
   if (!selectedMember) return null;
+
+  const activeAvatarSrc = avatarFile
+    ? URL.createObjectURL(avatarFile)
+    : memberForm.avatar_url || selectedMember.avatar_url || '';
 
   const renderChoiceBox = (label, icon, choices, fieldKey, placeholder) => {
     const currentVal = memberForm[fieldKey] || '';
@@ -74,13 +80,13 @@ export default function EditProfilePage({
               <div style={{ fontSize: '12px', color: selectedIsGolden ? '#fbbf24' : '#34d399', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
                 <ShieldCheck size={15} /> Verified Access
               </div>
-              <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>Edit Profile — {selectedMember.full_name}</h2>
+              <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>Edit Profile — {memberForm.full_name || selectedMember.full_name}</h2>
             </div>
 
             {editSavedNotice && (
-              <span style={{ color: '#34d399', fontSize: '13.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Check size={16} /> {editSavedNotice}
-              </span>
+              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#6ee7b7', padding: '8px 14px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Check size={17} /> {editSavedNotice}
+              </div>
             )}
           </div>
 
@@ -110,19 +116,31 @@ export default function EditProfilePage({
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '12px', borderRadius: '10px' }}>
-              {avatarFile ? (
-                <img src={URL.createObjectURL(avatarFile)} alt="Preview" style={{ width: '60px', height: '60px', borderRadius: '50%', objectFit: 'cover' }} />
-              ) : memberForm.avatar_url ? (
-                <img src={memberForm.avatar_url} alt="Avatar" style={{ width: '60px', height: '60px', borderRadius: '50%', objectFit: 'cover' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '14px', borderRadius: '10px', border: '1px solid #334155' }}>
+              {activeAvatarSrc ? (
+                <img src={activeAvatarSrc} alt="Profile Preview" style={{ width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }} />
               ) : (
-                <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Camera size={24} color="#64748b" />
+                <div style={{ width: '68px', height: '68px', borderRadius: '50%', backgroundColor: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Camera size={26} color="#64748b" />
                 </div>
               )}
               <div>
-                <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '4px' }}>Update Profile Picture:</div>
-                <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files[0])} style={{ fontSize: '12px', color: '#cbd5e1' }} />
+                <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#e2e8f0', marginBottom: '6px' }}>Update Profile Picture:</div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const chosen = e.target.files?.[0] || null;
+                    setAvatarFile(chosen);
+                  }}
+                  style={{ fontSize: '12px', color: '#cbd5e1' }}
+                />
+                {avatarFile && (
+                  <div style={{ fontSize: '11.5px', color: '#34d399', marginTop: '4px', fontWeight: '600' }}>
+                    Selected: {avatarFile.name} (Click Save below to update)
+                  </div>
+                )}
               </div>
             </div>
 
@@ -209,6 +227,12 @@ export default function EditProfilePage({
             <button disabled={savingMember} type="submit" style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '13px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
               <Save size={18} /> {savingMember ? 'Saving...' : 'Save'}
             </button>
+
+            {editSavedNotice && (
+              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#ecfdf5', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: '700', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                <Check size={18} color="#34d399" /> {editSavedNotice}
+              </div>
+            )}
           </form>
         </div>
 
