@@ -3,10 +3,12 @@ import { X, Send, CheckCircle2 } from 'lucide-react';
 
 export default function Footer({ onNavigateSection }) {
   const [supportModal, setSupportModal] = useState(null); // 'contact' | 'report' | 'privacy_concern' | null
+  const [senderEmail, setSenderEmail] = useState('');
   const [supportMessage, setSupportMessage] = useState('');
   const [supportSubmitted, setSupportSubmitted] = useState(false);
 
   const openModal = (type) => {
+    setSenderEmail('');
     setSupportMessage('');
     setSupportSubmitted(false);
     setSupportModal(type);
@@ -19,6 +21,7 @@ export default function Footer({ onNavigateSection }) {
     setTimeout(() => {
       setSupportModal(null);
       setSupportSubmitted(false);
+      setSenderEmail('');
       setSupportMessage('');
     }, 1800);
   };
@@ -31,7 +34,25 @@ export default function Footer({ onNavigateSection }) {
     fontSize: '13.5px',
     cursor: 'pointer',
     textAlign: 'left',
+    lineHeight: '1.5',
     transition: 'color 0.2s'
+  };
+
+  const colHeadingStyle = {
+    margin: '0 0 12px 0',
+    fontSize: '14px',
+    fontWeight: '700',
+    color: '#f8fafc',
+    textAlign: 'left'
+  };
+
+  const colListStyle = {
+    listStyle: 'none',
+    padding: 0,
+    margin: 0,
+    display: 'grid',
+    gap: '8px',
+    textAlign: 'left'
   };
 
   const modalTitleMap = {
@@ -43,29 +64,29 @@ export default function Footer({ onNavigateSection }) {
   const modalPlaceholderMap = {
     contact: 'Write your message or inquiry for the Family Vault team...',
     report: 'Describe the issue or bug you encountered...',
-    privacy_concern: 'Share any privacy question or data concern...'
+    privacy_concern: 'Share any privacy question or Secret Key / data concern...'
   };
 
   return (
     <>
       <footer
         style={{
-          marginTop: '56px',
-          paddingTop: '36px',
-          paddingBottom: '24px',
+          marginTop: '48px',
+          paddingTop: '28px',
+          paddingBottom: '12px',
           borderTop: '1px solid #1e293b',
-          color: '#cbd5e1'
+          color: '#cbd5e1',
+          textAlign: 'left'
         }}
       >
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '28px',
-            marginBottom: '32px'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+            gap: '24px',
+            marginBottom: '24px'
           }}
         >
-          {/* Brand Column */}
           <div>
             <div
               style={{
@@ -90,19 +111,9 @@ export default function Footer({ onNavigateSection }) {
             </p>
           </div>
 
-          {/* Company Column */}
           <div>
-            <h4
-              style={{
-                margin: '0 0 12px 0',
-                fontSize: '14px',
-                fontWeight: '700',
-                color: '#f8fafc'
-              }}
-            >
-              Company
-            </h4>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+            <h4 style={colHeadingStyle}>Company</h4>
+            <ul style={colListStyle}>
               <li>
                 <button
                   type="button"
@@ -120,7 +131,7 @@ export default function Footer({ onNavigateSection }) {
                   style={linkBtnStyle}
                   onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
                   onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
-                  onClick={() => onNavigateSection?.('about')}
+                  onClick={() => onNavigateSection?.('mission')}
                 >
                   Our Mission
                 </button>
@@ -139,19 +150,9 @@ export default function Footer({ onNavigateSection }) {
             </ul>
           </div>
 
-          {/* Legal Column */}
           <div>
-            <h4
-              style={{
-                margin: '0 0 12px 0',
-                fontSize: '14px',
-                fontWeight: '700',
-                color: '#f8fafc'
-              }}
-            >
-              Legal
-            </h4>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+            <h4 style={colHeadingStyle}>Legal</h4>
+            <ul style={colListStyle}>
               <li>
                 <button
                   type="button"
@@ -169,7 +170,7 @@ export default function Footer({ onNavigateSection }) {
                   style={linkBtnStyle}
                   onMouseEnter={(e) => (e.currentTarget.style.color = '#38bdf8')}
                   onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
-                  onClick={() => onNavigateSection?.('privacy')}
+                  onClick={() => onNavigateSection?.('terms')}
                 >
                   Terms &amp; Conditions
                 </button>
@@ -188,19 +189,9 @@ export default function Footer({ onNavigateSection }) {
             </ul>
           </div>
 
-          {/* Support Column */}
           <div>
-            <h4
-              style={{
-                margin: '0 0 12px 0',
-                fontSize: '14px',
-                fontWeight: '700',
-                color: '#f8fafc'
-              }}
-            >
-              Support
-            </h4>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+            <h4 style={colHeadingStyle}>Support</h4>
+            <ul style={colListStyle}>
               <li>
                 <button
                   type="button"
@@ -238,21 +229,24 @@ export default function Footer({ onNavigateSection }) {
           </div>
         </div>
 
-        {/* Bottom Copyright Bar */}
         <div
           style={{
             borderTop: '1px solid #1e293b',
-            paddingTop: '18px',
-            textAlign: 'center',
+            paddingTop: '16px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
             fontSize: '12.5px',
             color: '#64748b'
           }}
         >
-          © 2026 Family Vault. All rights reserved.
+          <span>© 2026 Family Vault. All rights reserved.</span>
+          <span>support@familyvault.app</span>
         </div>
       </footer>
 
-      {/* Support Quick Modal */}
       {supportModal && (
         <div
           onClick={() => setSupportModal(null)}
@@ -275,7 +269,8 @@ export default function Footer({ onNavigateSection }) {
               backgroundColor: '#1e293b',
               border: '1px solid #334155',
               borderRadius: '14px',
-              padding: '22px'
+              padding: '22px',
+              textAlign: 'left'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -307,6 +302,22 @@ export default function Footer({ onNavigateSection }) {
               </div>
             ) : (
               <form onSubmit={handleSupportSubmit} style={{ display: 'grid', gap: '12px' }}>
+                <input
+                  type="email"
+                  placeholder="Your email (optional, for reply)"
+                  value={senderEmail}
+                  onChange={(e) => setSenderEmail(e.target.value)}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    backgroundColor: '#0f172a',
+                    border: '1px solid #334155',
+                    color: '#f8fafc',
+                    fontSize: '13.5px'
+                  }}
+                />
                 <textarea
                   required
                   rows={4}

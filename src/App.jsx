@@ -1050,298 +1050,430 @@ export default function App() {
   const selectedMemberDates = selectedMember ? parseSpecialDatesList(selectedMember) : [];
   const selectedIsGolden = selectedMember ? isGrandparentRole(selectedMember.relation) : false;
 
+  const resolvedDisplayName =
+    currentUser?.full_name || currentUser?.name || currentUser?.username || 'Member';
+
+  const resolvedBackLabel =
+    viewMode === 'edit_profile'
+      ? 'Profile'
+      : viewMode === 'details' || viewMode === 'add_grandparent'
+        ? 'Vault'
+        : activeSection === 'enter_family' && isAuthorized
+          ? 'Gate'
+          : 'Home';
+
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f1f5f9', fontFamily: 'system-ui, sans-serif' }}>
-      <Sidebar
-        activeSection={activeSection}
-        setActiveSection={(sec) => {
-          setActiveSection(sec);
-          setSelectedMemberId(null);
-          setSelectedMemberFallback(null);
-          setViewMode('list');
-          setFamRegSuccess('');
-          setFamRegError('');
-          setRegError('');
-          setVaultError('');
-          fetchData();
+    <>
+      <style>{`
+        .fv-legal-card {
+          background-color: #1e293b;
+          border: 1px solid #334155;
+          border-radius: 16px;
+          padding: 28px 32px;
+          line-height: 1.7;
+          text-align: left;
+        }
+        .fv-legal-card ul {
+          margin: 10px 0 18px 0;
+          padding-left: 20px;
+          text-align: left;
+          list-style-position: outside;
+        }
+        .fv-legal-card li {
+          margin-bottom: 8px;
+          text-align: left;
+          color: #cbd5e1;
+        }
+        @media (max-width: 768px) {
+          .fv-shell {
+            flex-direction: column !important;
+          }
+          .fv-sidebar {
+            width: 100% !important;
+            min-width: 100% !important;
+            border-right: none !important;
+            border-bottom: 1px solid #1e293b !important;
+            padding: 16px !important;
+          }
+          .fv-main {
+            padding: 20px 16px !important;
+            max-width: 100% !important;
+          }
+          .fv-legal-card {
+            padding: 20px 18px !important;
+          }
+        }
+      `}</style>
+
+      <div
+        className="fv-shell"
+        style={{
+          display: 'flex',
+          minHeight: '100vh',
+          backgroundColor: '#0b0f19',
+          color: '#f1f5f9',
+          fontFamily: 'system-ui, sans-serif'
         }}
-        isAuthorized={isAuthorized}
-        onLockVault={() => {
-          setIsAuthorized(false);
-          setLoggedInMemberId(null);
-          setIsFamilyCreator(false);
-          setActiveFamilyTag('');
-          setSelectedMemberId(null);
-          setSelectedMemberFallback(null);
-          setViewMode('list');
-          setActiveSection('home');
-        }}
-        onSignOut={() => {
-          setCurrentUser(null);
-          setIsAuthorized(false);
-          setLoggedInMemberId(null);
-          setIsFamilyCreator(false);
-          setActiveFamilyTag('');
-          setSelectedMemberId(null);
-          setSelectedMemberFallback(null);
-          setViewMode('list');
-          localStorage.removeItem(SESSION_KEY);
-        }}
-        onBack={handleGlobalBack}
-        username={currentUser.username}
-      />
-
-      <main style={{ flex: 1, padding: '28px 32px', maxWidth: '1100px' }}>
-        {reminders.length > 0 && activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
-          <div style={{ backgroundColor: '#172554', border: '1px solid #2563eb', borderRadius: '12px', padding: '14px 18px', marginBottom: '22px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#60a5fa', fontWeight: '700', fontSize: '14px', marginBottom: '6px' }}>
-              <Bell size={16} /> Upcoming Reminders (Next 7 Days)
-            </div>
-            {reminders.map((r) => (
-              <div key={r.id} style={{ fontSize: '13px', color: '#e2e8f0' }}>
-                • <strong>{r.name}</strong> — {r.type} ({r.daysLeft === 0 ? 'Today!' : `In ${r.daysLeft} day(s)`})
-              </div>
-            ))}
-          </div>
-        )}
-
-        {isAuthorized && isFamilyCreator && showKeyModal && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #fbbf24', borderRadius: '12px', padding: '18px', marginBottom: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <h4 style={{ margin: 0, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <KeyRound size={17} /> Change 5-Character Family Secret Key
-              </h4>
-              <button onClick={() => setShowKeyModal(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={18} /></button>
-            </div>
-            <form onSubmit={handleUpdateSecretKey} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-              <input maxLength={5} type="password" autoComplete="new-password" placeholder="New 5-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#fff' }} />
-              <button type="submit" style={{ backgroundColor: '#f59e0b', color: '#0f172a', border: 'none', padding: '9px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>Save</button>
-              {keySavedMsg && <span style={{ color: '#34d399', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px' }}><Check size={16} /> Updated!</span>}
-            </form>
-          </div>
-        )}
-
-        {activeSection === 'home' && viewMode === 'list' && (
-          <HomeFeedPage
-            members={publicDirectoryMembers}
-            onFollowToggle={handleFollowToggle}
-            onLoveToggle={handleLoveToggle}
-            followedIds={followedIds}
-            lovedIds={lovedIds}
-            onSelectPublicMember={handleOpenMemberProfile}
-          />
-        )}
-
-        {activeSection === 'family_registration' && viewMode === 'list' && (
-          <FamilyRegistrationPage
-            famRegName={famRegName}
-            setFamRegName={setFamRegName}
-            famRegSecretKey={famRegSecretKey}
-            setFamRegSecretKey={setFamRegSecretKey}
-            famRegError={famRegError}
-            famRegSuccess={famRegSuccess}
-            famAvatarFile={famAvatarFile}
-            setFamAvatarFile={setFamAvatarFile}
-            onSubmit={handleFamilyRegistrationSubmit}
-          />
-        )}
-
-        {activeSection === 'member_registration' && viewMode === 'list' && (
-          <MemberRegistrationPage
-            congratsData={congratsData}
-            copied={copied}
-            setCopied={setCopied}
-            onResetCongrats={() => {
-              const nextTag = congratsData?.familyTag || activeFamilyTag;
-              if (nextTag) setActiveFamilyTag(nextTag);
-              setCongratsData(null);
-              setActiveSection('enter_family');
-            }}
-            regError={regError}
-            onSubmit={handleMemberRegistrationSubmit}
-            registeredFamilies={registeredFamilies}
-            regForm={regForm}
-            setRegForm={setRegForm}
-            activeFamilyTag={activeFamilyTag}
-            regAvatarFile={regAvatarFile}
-            setRegAvatarFile={setRegAvatarFile}
-            registering={registering}
-          />
-        )}
-
-        {activeSection === 'enter_family' && !isAuthorized && viewMode === 'list' && (
-          <EnterFamilyGatePage
-            savedVaultProfiles={savedVaultProfiles}
-            memberIdInput={memberIdInput}
-            setMemberIdInput={setMemberIdInput}
-            secretKeyInput={secretKeyInput}
-            setSecretKeyInput={setSecretKeyInput}
-            vaultError={vaultError}
-            onClearError={() => setVaultError('')}
-            onSubmit={handleEnterFamilySubmit}
-          />
-        )}
-
-        {activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
-          <FamilyVaultDashboardPage
-            familyName={familyName}
-            familyAvatarUrl={familyAvatarUrl}
-            onUpdateFamilyName={handleUpdateFamilyName}
-            onUpdateFamilyProfile={handleUpdateFamilyProfile}
-            isFamilyCreator={isFamilyCreator}
-            loggedInMemberId={loggedInMemberId}
-            members={activeFamilyMembers}
-            memories={activeFamilyMemories}
-            onSelectMember={handleOpenMemberProfile}
-            onOpenAddGrandparent={openAddGrandparentPage}
-            onOpenEditOwnProfile={(m) => openEditOwnProfilePage(m, 'list')}
-            showAddMemory={showAddMemory}
-            setShowAddMemory={setShowAddMemory}
-            memoryForm={memoryForm}
-            setMemoryForm={setMemoryForm}
-            setMediaFile={setMediaFile}
-            handleUploadMemory={handleUploadMemory}
-            uploading={uploading}
-            onOpenKeyModal={() => setShowKeyModal(!showKeyModal)}
-            onBackToGate={() => {
-              setIsAuthorized(false);
-              setLoggedInMemberId(null);
-              setIsFamilyCreator(false);
-              setActiveFamilyTag('');
-              setSelectedMemberId(null);
-              setSelectedMemberFallback(null);
-              setViewMode('list');
-            }}
-          />
-        )}
-
-        {isAuthorized && isFamilyCreator && viewMode === 'add_grandparent' && (
-          <div style={{ maxWidth: '720px', margin: '0 auto' }}>
-            <div style={{ background: 'linear-gradient(145deg, #291d06 0%, #1e293b 100%)', border: '2px solid #fbbf24', borderRadius: '16px', padding: '26px' }}>
-              <h2 style={{ margin: '0 0 16px 0', fontSize: '22px', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Crown size={22} /> Add {grandparentRolePreset} Profile
-              </h2>
-
-              <form onSubmit={handleCreateGrandparent} style={{ display: 'grid', gap: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '12px', borderRadius: '10px', border: '1px solid #d97706' }}>
-                  {avatarFile ? (
-                    <img src={URL.createObjectURL(avatarFile)} alt="Preview" style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }} />
-                  ) : (
-                    <div style={{ width: '58px', height: '58px', borderRadius: '50%', backgroundColor: '#451a03', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Camera size={24} color="#fbbf24" /></div>
-                  )}
-                  <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files[0])} style={{ fontSize: '12px', color: '#fde68a' }} />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <input required placeholder={`${grandparentRolePreset} Name`} value={memberForm.full_name} onChange={(e) => setMemberForm({ ...memberForm, full_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
-                  <input type="date" value={memberForm.birth_date} onChange={(e) => setMemberForm({ ...memberForm, birth_date: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <input placeholder="Father's Name" value={memberForm.father_name} onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
-                  <input placeholder="Mother's Name" value={memberForm.mother_name} onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
-                </div>
-
-                <button disabled={savingMember} type="submit" style={{ backgroundColor: '#fbbf24', color: '#291d06', border: 'none', padding: '12px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer' }}>
-                  {savingMember ? 'Saving...' : `Save ${grandparentRolePreset} Profile`}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {viewMode === 'details' && selectedMember && (
-          <MemberProfilePage
-            selectedMember={selectedMember}
-            selectedIsGolden={selectedIsGolden}
-            isAuthorized={isAuthorized}
-            canEditMember={canEditMember}
-            onEditMember={(m) => openEditOwnProfilePage(m, 'details')}
-            showPicturesPanel={showPicturesPanel}
-            setShowPicturesPanel={setShowPicturesPanel}
-            memberPhotos={memberPhotos}
-            selectedMemberDates={selectedMemberDates}
-          />
-        )}
-
-        {isAuthorized && viewMode === 'edit_profile' && selectedMember && canEditMember(selectedMember) && (
-          <EditProfilePage
-            selectedMember={selectedMember}
-            selectedIsGolden={selectedIsGolden}
-            editSavedNotice={editSavedNotice}
-            onSaveOwnProfile={handleSaveOwnProfile}
-            memberForm={memberForm}
-            setMemberForm={setMemberForm}
-            avatarFile={avatarFile}
-            setAvatarFile={setAvatarFile}
-            specialDatesList={specialDatesList}
-            setSpecialDatesList={setSpecialDatesList}
-            toggleChoiceValue={toggleChoiceValue}
-            colourChoices={COLOUR_CHOICES}
-            foodChoices={FOOD_CHOICES}
-            dressChoices={DRESS_CHOICES}
-            savingMember={savingMember}
-            memberPhotos={memberPhotos}
-            showAddMemory={showAddMemory}
-            setShowAddMemory={setShowAddMemory}
-            onUploadMemory={handleUploadMemory}
-            memoryForm={memoryForm}
-            setMemoryForm={setMemoryForm}
-            setMediaFile={setMediaFile}
-            uploading={uploading}
-          />
-        )}
-
-        {activeSection === 'about' && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>About Family Vault</h2>
-            <p><strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with zero-knowledge secret key protection and strict family isolation.</p>
-          </div>
-        )}
-
-        {activeSection === 'privacy' && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Privacy Policy &amp; Terms of Condition</h2>
-            <ul>
-              <li><strong>Zero-Knowledge Secret Keys:</strong> Every Family Secret Key is hashed using PBKDF2-SHA256 (100,000 iterations) in the browser before reaching the database. No administrator or developer can view or recover any family&apos;s Secret Key.</li>
-              <li><strong>Single Creator Ownership:</strong> Only one person creates the family vault with one unique Secret Key; other members cannot overwrite or recreate the family.</li>
-              <li><strong>Self-Service Member Registration:</strong> Family members sign in with their own accounts and register themselves using the family&apos;s Secret Key to receive their personal Member ID.</li>
-            </ul>
-          </div>
-        )}
-
-        {activeSection === 'concern' && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern &amp; Safety Promise</h2>
-            <p>Your family data and Secret Keys remain strictly confidential—even from platform developers and database administrators.</p>
-          </div>
-        )}
-
-        {activeSection === 'cookie_policy' && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Cookie &amp; Storage Policy</h2>
-            <p>
-              <strong>Family Vault</strong> uses strictly essential browser storage (such as <code>localStorage</code>) to keep your session active, preserve your active view state across page refreshes, and remember saved vault credentials for convenience.
-            </p>
-            <ul>
-              <li><strong>Essential Session Storage:</strong> Stores your active login session and navigation state so refreshing the page does not unexpectedly log you out.</li>
-              <li><strong>Vault Profile Convenience:</strong> Optionally remembers your Member ID, family tag, and hashed/local vault references per account on your device.</li>
-              <li><strong>No Ads or Third-Party Trackers:</strong> We do not use advertising cookies, behavioral ad networks, or cross-site tracking pixels.</li>
-              <li><strong>Managing Browser Storage:</strong> You can clear or block site storage anytime through your browser settings or sign out from the sidebar.</li>
-            </ul>
-          </div>
-        )}
-
-        <Footer
-          onNavigateSection={(sec) => {
+      >
+        <Sidebar
+          activeSection={activeSection}
+          setActiveSection={(sec) => {
             setActiveSection(sec);
             setSelectedMemberId(null);
             setSelectedMemberFallback(null);
             setViewMode('list');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setFamRegSuccess('');
+            setFamRegError('');
+            setRegError('');
+            setVaultError('');
+            fetchData();
           }}
+          isAuthorized={isAuthorized}
+          onLockVault={() => {
+            setIsAuthorized(false);
+            setLoggedInMemberId(null);
+            setIsFamilyCreator(false);
+            setActiveFamilyTag('');
+            setSelectedMemberId(null);
+            setSelectedMemberFallback(null);
+            setViewMode('list');
+            setActiveSection('home');
+          }}
+          onSignOut={() => {
+            setCurrentUser(null);
+            setIsAuthorized(false);
+            setLoggedInMemberId(null);
+            setIsFamilyCreator(false);
+            setActiveFamilyTag('');
+            setSelectedMemberId(null);
+            setSelectedMemberFallback(null);
+            setViewMode('list');
+            localStorage.removeItem(SESSION_KEY);
+          }}
+          onBack={handleGlobalBack}
+          displayName={resolvedDisplayName}
+          username={currentUser.username}
+          backLabel={resolvedBackLabel}
+          backTitle={`Back to ${resolvedBackLabel}`}
         />
-      </main>
-    </div>
+
+        <main
+          className="fv-main"
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: '100vh',
+            padding: '28px 32px',
+            maxWidth: '1100px',
+            boxSizing: 'border-box'
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            {reminders.length > 0 && activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
+              <div style={{ backgroundColor: '#172554', border: '1px solid #2563eb', borderRadius: '12px', padding: '14px 18px', marginBottom: '22px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#60a5fa', fontWeight: '700', fontSize: '14px', marginBottom: '6px' }}>
+                  <Bell size={16} /> Upcoming Reminders (Next 7 Days)
+                </div>
+                {reminders.map((r) => (
+                  <div key={r.id} style={{ fontSize: '13px', color: '#e2e8f0' }}>
+                    • <strong>{r.name}</strong> — {r.type} ({r.daysLeft === 0 ? 'Today!' : `In ${r.daysLeft} day(s)`})
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {isAuthorized && isFamilyCreator && showKeyModal && (
+              <div style={{ backgroundColor: '#1e293b', border: '1px solid #fbbf24', borderRadius: '12px', padding: '18px', marginBottom: '22px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <h4 style={{ margin: 0, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <KeyRound size={17} /> Change 5-Character Family Secret Key
+                  </h4>
+                  <button onClick={() => setShowKeyModal(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={18} /></button>
+                </div>
+                <form onSubmit={handleUpdateSecretKey} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                  <input maxLength={5} type="password" autoComplete="new-password" placeholder="New 5-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#fff' }} />
+                  <button type="submit" style={{ backgroundColor: '#f59e0b', color: '#0f172a', border: 'none', padding: '9px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>Save</button>
+                  {keySavedMsg && <span style={{ color: '#34d399', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px' }}><Check size={16} /> Updated!</span>}
+                </form>
+              </div>
+            )}
+
+            {activeSection === 'home' && viewMode === 'list' && (
+              <HomeFeedPage
+                members={publicDirectoryMembers}
+                onFollowToggle={handleFollowToggle}
+                onLoveToggle={handleLoveToggle}
+                followedIds={followedIds}
+                lovedIds={lovedIds}
+                onSelectPublicMember={handleOpenMemberProfile}
+              />
+            )}
+
+            {activeSection === 'family_registration' && viewMode === 'list' && (
+              <FamilyRegistrationPage
+                famRegName={famRegName}
+                setFamRegName={setFamRegName}
+                famRegSecretKey={famRegSecretKey}
+                setFamRegSecretKey={setFamRegSecretKey}
+                famRegError={famRegError}
+                famRegSuccess={famRegSuccess}
+                famAvatarFile={famAvatarFile}
+                setFamAvatarFile={setFamAvatarFile}
+                onSubmit={handleFamilyRegistrationSubmit}
+              />
+            )}
+
+            {activeSection === 'member_registration' && viewMode === 'list' && (
+              <MemberRegistrationPage
+                congratsData={congratsData}
+                copied={copied}
+                setCopied={setCopied}
+                onResetCongrats={() => {
+                  const nextTag = congratsData?.familyTag || activeFamilyTag;
+                  if (nextTag) setActiveFamilyTag(nextTag);
+                  setCongratsData(null);
+                  setActiveSection('enter_family');
+                }}
+                regError={regError}
+                onSubmit={handleMemberRegistrationSubmit}
+                registeredFamilies={registeredFamilies}
+                regForm={regForm}
+                setRegForm={setRegForm}
+                activeFamilyTag={activeFamilyTag}
+                regAvatarFile={regAvatarFile}
+                setRegAvatarFile={setRegAvatarFile}
+                registering={registering}
+              />
+            )}
+
+            {activeSection === 'enter_family' && !isAuthorized && viewMode === 'list' && (
+              <EnterFamilyGatePage
+                savedVaultProfiles={savedVaultProfiles}
+                memberIdInput={memberIdInput}
+                setMemberIdInput={setMemberIdInput}
+                secretKeyInput={secretKeyInput}
+                setSecretKeyInput={setSecretKeyInput}
+                vaultError={vaultError}
+                onClearError={() => setVaultError('')}
+                onSubmit={handleEnterFamilySubmit}
+              />
+            )}
+
+            {activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
+              <FamilyVaultDashboardPage
+                familyName={familyName}
+                familyAvatarUrl={familyAvatarUrl}
+                onUpdateFamilyName={handleUpdateFamilyName}
+                onUpdateFamilyProfile={handleUpdateFamilyProfile}
+                isFamilyCreator={isFamilyCreator}
+                loggedInMemberId={loggedInMemberId}
+                members={activeFamilyMembers}
+                memories={activeFamilyMemories}
+                onSelectMember={handleOpenMemberProfile}
+                onOpenAddGrandparent={openAddGrandparentPage}
+                onOpenEditOwnProfile={(m) => openEditOwnProfilePage(m, 'list')}
+                showAddMemory={showAddMemory}
+                setShowAddMemory={setShowAddMemory}
+                memoryForm={memoryForm}
+                setMemoryForm={setMemoryForm}
+                setMediaFile={setMediaFile}
+                handleUploadMemory={handleUploadMemory}
+                uploading={uploading}
+                onOpenKeyModal={() => setShowKeyModal(!showKeyModal)}
+                onBackToGate={() => {
+                  setIsAuthorized(false);
+                  setLoggedInMemberId(null);
+                  setIsFamilyCreator(false);
+                  setActiveFamilyTag('');
+                  setSelectedMemberId(null);
+                  setSelectedMemberFallback(null);
+                  setViewMode('list');
+                }}
+              />
+            )}
+
+            {isAuthorized && isFamilyCreator && viewMode === 'add_grandparent' && (
+              <div style={{ maxWidth: '720px', margin: '0 auto' }}>
+                <div style={{ background: 'linear-gradient(145deg, #291d06 0%, #1e293b 100%)', border: '2px solid #fbbf24', borderRadius: '16px', padding: '26px' }}>
+                  <h2 style={{ margin: '0 0 16px 0', fontSize: '22px', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Crown size={22} /> Add {grandparentRolePreset} Profile
+                  </h2>
+
+                  <form onSubmit={handleCreateGrandparent} style={{ display: 'grid', gap: '14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '12px', borderRadius: '10px', border: '1px solid #d97706' }}>
+                      {avatarFile ? (
+                        <img src={URL.createObjectURL(avatarFile)} alt="Preview" style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }} />
+                      ) : (
+                        <div style={{ width: '58px', height: '58px', borderRadius: '50%', backgroundColor: '#451a03', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Camera size={24} color="#fbbf24" /></div>
+                      )}
+                      <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files[0])} style={{ fontSize: '12px', color: '#fde68a' }} />
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                      <input required placeholder={`${grandparentRolePreset} Name`} value={memberForm.full_name} onChange={(e) => setMemberForm({ ...memberForm, full_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
+                      <input type="date" value={memberForm.birth_date} onChange={(e) => setMemberForm({ ...memberForm, birth_date: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                      <input placeholder="Father's Name" value={memberForm.father_name} onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
+                      <input placeholder="Mother's Name" value={memberForm.mother_name} onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #d97706', color: '#fff' }} />
+                    </div>
+
+                    <button disabled={savingMember} type="submit" style={{ backgroundColor: '#fbbf24', color: '#291d06', border: 'none', padding: '12px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer' }}>
+                      {savingMember ? 'Saving...' : `Save ${grandparentRolePreset} Profile`}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {viewMode === 'details' && selectedMember && (
+              <MemberProfilePage
+                selectedMember={selectedMember}
+                selectedIsGolden={selectedIsGolden}
+                isAuthorized={isAuthorized}
+                canEditMember={canEditMember}
+                onEditMember={(m) => openEditOwnProfilePage(m, 'details')}
+                showPicturesPanel={showPicturesPanel}
+                setShowPicturesPanel={setShowPicturesPanel}
+                memberPhotos={memberPhotos}
+                selectedMemberDates={selectedMemberDates}
+              />
+            )}
+
+            {isAuthorized && viewMode === 'edit_profile' && selectedMember && canEditMember(selectedMember) && (
+              <EditProfilePage
+                selectedMember={selectedMember}
+                selectedIsGolden={selectedIsGolden}
+                editSavedNotice={editSavedNotice}
+                onSaveOwnProfile={handleSaveOwnProfile}
+                memberForm={memberForm}
+                setMemberForm={setMemberForm}
+                avatarFile={avatarFile}
+                setAvatarFile={setAvatarFile}
+                specialDatesList={specialDatesList}
+                setSpecialDatesList={setSpecialDatesList}
+                toggleChoiceValue={toggleChoiceValue}
+                colourChoices={COLOUR_CHOICES}
+                foodChoices={FOOD_CHOICES}
+                dressChoices={DRESS_CHOICES}
+                savingMember={savingMember}
+                memberPhotos={memberPhotos}
+                showAddMemory={showAddMemory}
+                setShowAddMemory={setShowAddMemory}
+                onUploadMemory={handleUploadMemory}
+                memoryForm={memoryForm}
+                setMemoryForm={setMemoryForm}
+                setMediaFile={setMediaFile}
+                uploading={uploading}
+              />
+            )}
+
+            {activeSection === 'about' && (
+              <div className="fv-legal-card">
+                <h2 style={{ marginTop: 0, color: '#38bdf8' }}>About Family Vault</h2>
+                <p>
+                  <strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with secret-key access control and strict family isolation.
+                </p>
+              </div>
+            )}
+
+            {activeSection === 'mission' && (
+              <div className="fv-legal-card">
+                <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Mission</h2>
+                <p>
+                  Our mission is to give families a calm, private, and reliable space to keep family stories and milestones together without public social clutter.
+                </p>
+              </div>
+            )}
+
+            {activeSection === 'privacy' && (
+              <div className="fv-legal-card">
+                <h2 style={{ marginTop: 0, color: '#38bdf8', marginBottom: '6px' }}>Privacy Policy</h2>
+                <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '18px' }}>
+                  Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
+                </div>
+
+                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '12px' }}>1. Information We Collect</h3>
+                <ul>
+                  <li><strong>Account &amp; Profile Details:</strong> Full name, username/identifier, relation, birth or special dates, favourite colour/food/dress, and profile or family photos you add.</li>
+                  <li><strong>Vault &amp; Memory Content:</strong> Family names, generated member IDs, and photos or videos uploaded to memories.</li>
+                  <li><strong>Local Browser Data:</strong> Session state and saved vault login details stored locally in your browser.</li>
+                </ul>
+
+                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '14px' }}>2. Why We Collect It</h3>
+                <ul>
+                  <li>To run family vaults, verify family access, display profiles to authorized family members (or public directory entries only when marked public), and show upcoming reminders.</li>
+                </ul>
+
+                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '14px' }}>3. Where Data Is Stored &amp; Who Can See It</h3>
+                <ul>
+                  <li><strong>Database &amp; Media Storage (Supabase):</strong> Records and uploaded media are stored on Supabase with Row Level Security (RLS) enabled.</li>
+                  <li><strong>Access Scope:</strong> Private family data is restricted to members of that family; only profiles explicitly toggled as public appear in the public feed.</li>
+                </ul>
+
+                <h3 style={{ color: '#f8fafc', fontSize: '16px', marginTop: '14px' }}>4. Data Deletion &amp; Contact</h3>
+                <ul>
+                  <li>You can edit your profile details or email <strong>support@familyvault.app</strong> to request data deletion or raise a privacy concern.</li>
+                </ul>
+              </div>
+            )}
+
+            {activeSection === 'terms' && (
+              <div className="fv-legal-card">
+                <h2 style={{ marginTop: 0, color: '#38bdf8', marginBottom: '6px' }}>Terms and Conditions</h2>
+                <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '18px' }}>
+                  Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
+                </div>
+
+                <ul>
+                  <li><strong>No Secret Key Recovery Warning:</strong> Family Secret Keys are hashed in the browser using PBKDF2-SHA256 before storage. <strong>No administrator or developer can view or recover a lost Secret Key.</strong> If you lose your Secret Key, vault access cannot be restored—please save a backup safely.</li>
+                  <li><strong>Single Creator Ownership:</strong> Each family is created once by its creator account; members register with the shared Secret Key to receive a Member ID.</li>
+                  <li><strong>User Responsibility:</strong> You must only upload photos, dates, and information you have the right to share.</li>
+                </ul>
+              </div>
+            )}
+
+            {activeSection === 'concern' && (
+              <div className="fv-legal-card">
+                <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern &amp; Safety Promise</h2>
+                <p>
+                  Your family data and Secret Keys remain protected—secret keys are hashed before storage and cannot be recovered by administrators, so keep a backup of your key and contact <strong>support@familyvault.app</strong> if you need assistance.
+                </p>
+              </div>
+            )}
+
+            {activeSection === 'cookie_policy' && (
+              <div className="fv-legal-card">
+                <h2 style={{ marginTop: 0, color: '#38bdf8', marginBottom: '6px' }}>Cookie Policy</h2>
+                <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '18px' }}>
+                  Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
+                </div>
+                <p>
+                  <strong>Family Vault</strong> uses essential browser storage (such as <code>localStorage</code>) to keep your session active, preserve your active view state across page refreshes, and remember saved vault credentials for convenience.
+                </p>
+                <ul>
+                  <li><strong>Essential Session Storage:</strong> Stores your active login session and navigation state across refreshes.</li>
+                  <li><strong>Vault Profile Convenience:</strong> Remembers your Member ID, family tag, and vault profile shortcuts per account on your device.</li>
+                  <li><strong>No Ads or Third-Party Trackers:</strong> We do not use advertising cookies or cross-site tracking pixels.</li>
+                  <li><strong>Managing Browser Storage:</strong> You can clear browser storage anytime in your browser settings or sign out from the sidebar.</li>
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <Footer
+            onNavigateSection={(sec) => {
+              setActiveSection(sec);
+              setSelectedMemberId(null);
+              setSelectedMemberFallback(null);
+              setViewMode('list');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        </main>
+      </div>
+    </>
   );
 }

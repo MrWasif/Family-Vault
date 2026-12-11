@@ -5,7 +5,6 @@ import {
   UserPlus,
   DoorOpen,
   Info,
-  ShieldCheck,
   HeartHandshake,
   LogOut,
   Lock,
@@ -19,7 +18,10 @@ export default function Sidebar({
   onLockVault,
   onSignOut,
   onBack,
-  username
+  displayName,
+  username,
+  backLabel = 'Back',
+  backTitle = 'Go back'
 }) {
   const navItems = [
     { id: 'home', label: 'Home / Public Profiles', icon: Home },
@@ -30,12 +32,14 @@ export default function Sidebar({
 
   const infoItems = [
     { id: 'about', label: 'About Family Vault', icon: Info },
-    { id: 'privacy', label: 'Privacy & Terms', icon: ShieldCheck },
     { id: 'concern', label: 'Family Concern', icon: HeartHandshake }
   ];
 
+  const shownUser = displayName || username || 'Member';
+
   return (
     <aside
+      className="fv-sidebar"
       style={{
         width: '250px',
         minWidth: '250px',
@@ -125,9 +129,9 @@ export default function Sidebar({
         </nav>
       </div>
 
-      <div style={{ borderTop: '1px solid #1e293b', paddingTop: '14px' }}>
+      <div style={{ borderTop: '1px solid #1e293b', paddingTop: '14px', marginTop: '24px' }}>
         <div style={{ fontSize: '12px', color: '#64748b', textAlign: 'center', marginBottom: '10px' }}>
-          Logged in as: <strong style={{ color: '#e2e8f0' }}>{username}</strong>
+          Logged in as: <strong style={{ color: '#e2e8f0' }}>{shownUser}</strong>
         </div>
 
         {isAuthorized && (
@@ -180,6 +184,7 @@ export default function Sidebar({
 
           <button
             type="button"
+            title={backTitle}
             onClick={onBack}
             style={{
               flex: 1,
@@ -197,7 +202,7 @@ export default function Sidebar({
               gap: '5px'
             }}
           >
-            <ArrowLeft size={14} /> Back
+            <ArrowLeft size={14} /> {backLabel}
           </button>
         </div>
       </div>
