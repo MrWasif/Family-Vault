@@ -1,111 +1,172 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --page-bg: #f7f9f3;
+  --card-white: #ffffff;
+  --card-olive-tint: #f1f5ea;
+  --olive-main: #556b2f;
+  --olive-dark: #3b4d1e;
+  --olive-soft: #e3ecd6;
+  --olive-border: #c5d3b4;
+  --ink-dark: #1b2413;
+  --ink-muted: #4b5a3c;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-body {
-  margin: 0;
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
+html,
+body,
+#root {
   margin: 0;
+  padding: 0;
+  background-color: var(--page-bg) !important;
+  color: var(--ink-dark) !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+/* Force White + Olive theme across all pages & nested containers */
+.fv-main,
+.fv-main div,
+.fv-main section,
+.fv-main article,
+.fv-main form,
+.fv-main header {
+  border-color: #c5d3b4 !important;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+.fv-main [style*="background-color: rgb(11, 15, 25)"],
+.fv-main [style*="background-color: #0b0f19"],
+.fv-main [style*="background-color: rgb(15, 23, 42)"],
+.fv-main [style*="background-color: #0f172a"],
+.fv-main [style*="background: rgb(11, 15, 25)"],
+.fv-main [style*="background: #0b0f19"],
+.fv-main [style*="background: rgb(15, 23, 42)"],
+.fv-main [style*="background: #0f172a"] {
+  background-color: #f2f6ec !important;
+  background: #f2f6ec !important;
+  color: #1b2413 !important;
+}
+
+.fv-main [style*="background-color: rgb(30, 41, 59)"],
+.fv-main [style*="background-color: #1e293b"],
+.fv-main [style*="background-color: rgb(17, 24, 39)"],
+.fv-main [style*="background-color: #111827"],
+.fv-main [style*="background: rgb(30, 41, 59)"],
+.fv-main [style*="background: #1e293b"],
+.fv-main [style*="background: linear-gradient"] {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+  color: #1b2413 !important;
+}
+
+/* Auth / Login screen outside .fv-shell */
+#root > div:not(.fv-shell),
+#root > div:not(.fv-shell) div {
+  background-color: #ffffff !important;
+  color: #1b2413 !important;
+  border-color: #c5d3b4 !important;
+}
+
+#root > div:not(.fv-shell) {
+  background: linear-gradient(135deg, #f7f9f3 0%, #e6eed9 100%) !important;
+}
+
+/* Inputs, Selects, Textareas & File Inputs */
+input,
+select,
+textarea {
+  background-color: #ffffff !important;
+  color: #1b2413 !important;
+  border: 1.5px solid #b5c5a2 !important;
+  font-weight: 500;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #6b7b5b !important;
+  opacity: 1 !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: #556b2f !important;
+  box-shadow: 0 0 0 3px rgba(85, 107, 47, 0.16) !important;
+}
+
+/* High-contrast readable text colors everywhere (no invisible white text on white/light cards) */
+.fv-main h1,
+.fv-main h2,
+.fv-main h3,
+.fv-main h4,
+.fv-main label,
+.fv-main strong,
+.fv-main b,
+#root > div:not(.fv-shell) h1,
+#root > div:not(.fv-shell) h2,
+#root > div:not(.fv-shell) h3,
+#root > div:not(.fv-shell) h4,
+#root > div:not(.fv-shell) label,
+#root > div:not(.fv-shell) strong {
+  color: #1b2413 !important;
+}
+
+.fv-main p,
+.fv-main span,
+.fv-main div,
+#root > div:not(.fv-shell) p,
+#root > div:not(.fv-shell) span,
+#root > div:not(.fv-shell) div {
+  color: #2c3820;
+}
+
+.fv-main p[style*="color"],
+.fv-main span[style*="color"],
+.fv-main div[style*="color"] {
+  color: #475638 !important;
+}
+
+/* Primary Olive Buttons */
+button[type="submit"],
+.fv-main button[style*="background-color: rgb(2, 132, 199)"],
+.fv-main button[style*="background-color: rgb(14, 165, 233)"],
+.fv-main button[style*="background-color: rgb(56, 189, 248)"],
+.fv-main button[style*="background-color: rgb(37, 99, 235)"],
+.fv-main button[style*="background: rgb(2, 132, 199)"],
+.fv-main button[style*="background: rgb(14, 165, 233)"] {
+  background-color: #556b2f !important;
+  background: #556b2f !important;
+  border: 1px solid #3b4d1e !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+button[type="submit"]:hover,
+.fv-main button[style*="background-color: rgb(2, 132, 199)"]:hover,
+.fv-main button[style*="background-color: rgb(14, 165, 233)"]:hover,
+.fv-main button[style*="background-color: rgb(37, 99, 235)"]:hover {
+  background-color: #3b4d1e !important;
+  background: #3b4d1e !important;
+}
+
+/* Secondary buttons / chips inside main content */
+.fv-main button:not([type="submit"]),
+#root > div:not(.fv-shell) button:not([type="submit"]) {
+  background-color: #e9f0df !important;
+  color: #283614 !important;
+  border: 1px solid #9eb385 !important;
+  font-weight: 600;
+}
+
+.fv-main button:not([type="submit"]):hover,
+#root > div:not(.fv-shell) button:not([type="submit"]):hover {
+  background-color: #dbe6cc !important;
+}
+
+/* Sidebar active olive item & white label */
+.fv-sidebar button[style*="background-color: rgb(85, 107, 47)"],
+.fv-sidebar button[style*="background-color: rgb(85, 107, 47)"] span {
+  background-color: #556b2f !important;
+  color: #ffffff !important;
 }
