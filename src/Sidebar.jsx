@@ -42,8 +42,9 @@ export default function Sidebar({
       style={{
         width: '250px',
         minWidth: '250px',
-        backgroundColor: '#111114',
-        borderRight: '1px solid #2b2b32',
+        background: 'linear-gradient(180deg, #16161b 0%, #070709 55%, #0e0e12 100%)',
+        borderRight: '1px solid #32323c',
+        boxShadow: 'inset -1px 0 0 rgba(255, 255, 255, 0.06)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -52,7 +53,7 @@ export default function Sidebar({
       }}
     >
       <div>
-        <div style={{ padding: '0 8px 18px 8px', borderBottom: '1px solid #2b2b32', marginBottom: '16px' }}>
+        <div style={{ padding: '0 8px 18px 8px', borderBottom: '1px solid #2b2b34', marginBottom: '16px' }}>
           <div style={{ fontSize: '18px', fontWeight: '800', color: '#ffffff', letterSpacing: '0.8px' }}>
             FAMILY VAULT
           </div>
@@ -77,8 +78,11 @@ export default function Sidebar({
                   width: '100%',
                   padding: '10px 12px',
                   borderRadius: '10px',
-                  border: active ? '1px solid #ffffff' : '1px solid transparent',
-                  backgroundColor: active ? '#26262c' : 'transparent',
+                  border: active ? '1px solid rgba(255, 255, 255, 0.65)' : '1px solid transparent',
+                  background: active
+                    ? 'linear-gradient(180deg, #35353e 0%, #1b1b21 50%, #101014 100%)'
+                    : 'transparent',
+                  boxShadow: active ? 'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0,0,0,0.6)' : 'none',
                   color: '#ffffff',
                   fontSize: '13px',
                   fontWeight: active ? '700' : '500',
@@ -94,7 +98,7 @@ export default function Sidebar({
           })}
         </nav>
 
-        <div style={{ borderTop: '1px solid #2b2b32', margin: '16px 0' }} />
+        <div style={{ borderTop: '1px solid #2b2b34', margin: '16px 0' }} />
 
         <nav style={{ display: 'grid', gap: '6px' }}>
           {infoItems.map((item) => {
@@ -112,8 +116,11 @@ export default function Sidebar({
                   width: '100%',
                   padding: '9px 12px',
                   borderRadius: '10px',
-                  border: active ? '1px solid #ffffff' : '1px solid transparent',
-                  backgroundColor: active ? '#26262c' : 'transparent',
+                  border: active ? '1px solid rgba(255, 255, 255, 0.65)' : '1px solid transparent',
+                  background: active
+                    ? 'linear-gradient(180deg, #35353e 0%, #1b1b21 50%, #101014 100%)'
+                    : 'transparent',
+                  boxShadow: active ? 'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0,0,0,0.6)' : 'none',
                   color: '#ffffff',
                   fontSize: '13px',
                   fontWeight: active ? '700' : '500',
@@ -130,7 +137,7 @@ export default function Sidebar({
         </nav>
       </div>
 
-      <div style={{ borderTop: '1px solid #2b2b32', paddingTop: '14px', marginTop: '24px' }}>
+      <div style={{ borderTop: '1px solid #2b2b34', paddingTop: '14px', marginTop: '24px' }}>
         <div style={{ fontSize: '12px', color: '#a1a1aa', textAlign: 'center', marginBottom: '10px' }}>
           Logged in as: <strong style={{ color: '#ffffff' }}>{shownUser}</strong>
         </div>
@@ -142,8 +149,9 @@ export default function Sidebar({
             style={{
               width: '100%',
               marginBottom: '8px',
-              backgroundColor: '#1e1e24',
-              border: '1px solid #52525b',
+              background: 'linear-gradient(180deg, #2d2d35 0%, #131317 100%)',
+              border: '1px solid #52525e',
+              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.2)',
               color: '#ffffff',
               padding: '8px 10px',
               borderRadius: '8px',
@@ -166,8 +174,9 @@ export default function Sidebar({
             onClick={onSignOut}
             style={{
               flex: 1,
-              backgroundColor: '#1c1c21',
-              border: '1px solid #52525b',
+              background: 'linear-gradient(180deg, #292930 0%, #111115 100%)',
+              border: '1px solid #4d4d59',
+              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.18)',
               color: '#ffffff',
               padding: '9px 10px',
               borderRadius: '8px',
@@ -189,8 +198,9 @@ export default function Sidebar({
             onClick={onBack}
             style={{
               flex: 1,
-              backgroundColor: '#26262c',
-              border: '1px solid #71717a',
+              background: 'linear-gradient(180deg, #32323a 0%, #16161b 100%)',
+              border: '1px solid #636370',
+              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.22)',
               color: '#ffffff',
               padding: '9px 10px',
               borderRadius: '8px',

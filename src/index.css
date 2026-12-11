@@ -1,10 +1,11 @@
 :root {
-  --fv-black: #09090b;
-  --fv-ash-dark: #141417;
-  --fv-ash-card: #1c1c21;
-  --fv-ash-soft: #26262c;
-  --fv-border: #32323a;
-  --fv-border-strong: #52525b;
+  --fv-piano-black: #030304;
+  --fv-gloss-surface: linear-gradient(160deg, #1b1b20 0%, #0d0d10 52%, #151519 100%);
+  --fv-gloss-panel: linear-gradient(180deg, #16161b 0%, #09090b 100%);
+  --fv-gloss-btn: linear-gradient(180deg, #32323a 0%, #17171c 50%, #0b0b0e 100%);
+  --fv-gloss-btn-hover: linear-gradient(180deg, #43434e 0%, #222228 50%, #121216 100%);
+  --fv-ash-border: #3a3a44;
+  --fv-ash-highlight: rgba(255, 255, 255, 0.14);
   --fv-white: #ffffff;
   --fv-ash-text: #d4d4d8;
 }
@@ -18,62 +19,73 @@ body,
 #root {
   margin: 0;
   padding: 0;
-  background-color: var(--fv-black) !important;
+  background: radial-gradient(circle at top center, #141418 0%, #030304 65%) !important;
+  background-color: var(--fv-piano-black) !important;
   color: var(--fv-white) !important;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Main workspace & cards: strict Black & Ash */
+/* Glossy Black & Metallic Ash Cards */
 .fv-main,
 .fv-main div,
 .fv-main section,
 .fv-main article,
 .fv-main form,
 .fv-main header {
-  border-color: var(--fv-border) !important;
+  border-color: var(--fv-ash-border) !important;
 }
 
 .fv-main [style*="background-color"],
 .fv-main [style*="background:"] {
-  background-color: var(--fv-ash-card) !important;
-  background: var(--fv-ash-card) !important;
+  background: var(--fv-gloss-surface) !important;
+  background-color: #101014 !important;
   color: var(--fv-white) !important;
+  box-shadow:
+    inset 0 1px 0 var(--fv-ash-highlight),
+    0 12px 30px rgba(0, 0, 0, 0.72) !important;
 }
 
 .fv-main div[style*="border-radius: 12px"] div[style*="background"],
 .fv-main div[style*="border-radius: 16px"] div[style*="background"],
 .fv-main form > div[style*="background"] {
-  background-color: var(--fv-ash-dark) !important;
-  background: var(--fv-ash-dark) !important;
+  background: var(--fv-gloss-panel) !important;
+  background-color: #0b0b0e !important;
   color: var(--fv-white) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
 /* Login / Auth view outside .fv-shell */
 #root > div:not(.fv-shell) {
-  background-color: var(--fv-black) !important;
-  background: var(--fv-black) !important;
+  background: radial-gradient(circle at top, #18181d 0%, #030304 70%) !important;
   color: var(--fv-white) !important;
 }
 
 #root > div:not(.fv-shell) div {
-  background-color: var(--fv-ash-card) !important;
+  background: var(--fv-gloss-surface) !important;
   color: var(--fv-white) !important;
-  border-color: var(--fv-border) !important;
+  border-color: var(--fv-ash-border) !important;
+  box-shadow:
+    inset 0 1px 0 var(--fv-ash-highlight),
+    0 14px 36px rgba(0, 0, 0, 0.8) !important;
 }
 
-/* Inputs, Selects & Textareas */
+/* Glossy Black Inputs, Selects & Textareas */
 input,
 select,
 textarea {
-  background-color: var(--fv-ash-dark) !important;
+  background: linear-gradient(180deg, #070709 0%, #121216 100%) !important;
+  background-color: #0b0b0e !important;
   color: var(--fv-white) !important;
-  border: 1px solid var(--fv-border-strong) !important;
+  border: 1px solid #484854 !important;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 255, 255, 0.07) !important;
   font-weight: 500;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #a1a1aa !important;
+  color: #9e9ea9 !important;
   opacity: 1 !important;
 }
 
@@ -82,10 +94,12 @@ select:focus,
 textarea:focus {
   outline: none !important;
   border-color: var(--fv-white) !important;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.75),
+    0 0 0 2px rgba(255, 255, 255, 0.18) !important;
 }
 
-/* Crisp White & Ash font hierarchy everywhere */
+/* Crisp White & Ash Typography */
 h1,
 h2,
 h3,
@@ -106,30 +120,48 @@ div {
   color: var(--fv-ash-text);
 }
 
-/* Buttons: Ash & White classy contrast */
+/* Glossy Reflective Buttons */
 button[type="submit"] {
-  background-color: #27272a !important;
-  background: #27272a !important;
-  border: 1px solid #ffffff !important;
+  background: linear-gradient(180deg, #3e3e48 0%, #1d1d23 48%, #0c0c0f 52%, #19191f 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
   color: #ffffff !important;
   font-weight: 700 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.75) !important;
+  transition: all 0.18s ease !important;
 }
 
 button[type="submit"]:hover {
-  background-color: #3f3f46 !important;
-  background: #3f3f46 !important;
+  background: linear-gradient(180deg, #52525f 0%, #27272f 48%, #131318 52%, #24242c 100%) !important;
+  border-color: #ffffff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 8px 22px rgba(0, 0, 0, 0.85) !important;
 }
 
 .fv-main button:not([type="submit"]),
 #root > div:not(.fv-shell) button:not([type="submit"]) {
-  background-color: var(--fv-ash-soft) !important;
+  background: var(--fv-gloss-btn) !important;
   color: var(--fv-white) !important;
-  border: 1px solid var(--fv-border-strong) !important;
+  border: 1px solid #4d4d59 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 12px rgba(0, 0, 0, 0.6) !important;
   font-weight: 600;
 }
 
 .fv-main button:not([type="submit"]):hover,
 #root > div:not(.fv-shell) button:not([type="submit"]):hover {
-  background-color: #32323a !important;
+  background: var(--fv-gloss-btn-hover) !important;
   border-color: var(--fv-white) !important;
+}
+
+/* Legal Cards Glossy Finish */
+.fv-legal-card {
+  background: var(--fv-gloss-surface) !important;
+  border: 1px solid #3a3a44 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 30px rgba(0, 0, 0, 0.72) !important;
 }

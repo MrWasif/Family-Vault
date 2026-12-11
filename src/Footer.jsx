@@ -29,6 +29,7 @@ export default function Footer({ onNavigateSection }) {
   const linkBtnStyle = {
     background: 'none',
     border: 'none',
+    boxShadow: 'none',
     padding: 0,
     color: '#d4d4d8',
     fontSize: '13.5px',
@@ -74,8 +75,9 @@ export default function Footer({ onNavigateSection }) {
         style={{
           marginTop: '48px',
           padding: '26px 24px 18px 24px',
-          backgroundColor: '#141417',
-          border: '1px solid #2b2b32',
+          background: 'linear-gradient(165deg, #18181d 0%, #0b0b0e 60%, #131317 100%)',
+          border: '1px solid #35353f',
+          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 26px rgba(0, 0, 0, 0.7)',
           borderRadius: '16px',
           color: '#e4e4e7',
           textAlign: 'left'
@@ -233,7 +235,7 @@ export default function Footer({ onNavigateSection }) {
 
         <div
           style={{
-            borderTop: '1px solid #2b2b32',
+            borderTop: '1px solid #2b2b34',
             paddingTop: '14px',
             display: 'flex',
             flexWrap: 'wrap',
@@ -255,7 +257,7 @@ export default function Footer({ onNavigateSection }) {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            backgroundColor: 'rgba(0, 0, 0, 0.82)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -268,8 +270,9 @@ export default function Footer({ onNavigateSection }) {
             style={{
               width: '100%',
               maxWidth: '440px',
-              backgroundColor: '#1c1c21',
-              border: '1px solid #3f3f46',
+              background: 'linear-gradient(160deg, #1e1e24 0%, #0d0d10 100%)',
+              border: '1px solid #484854',
+              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 18px 40px rgba(0, 0, 0, 0.85)',
               borderRadius: '14px',
               padding: '22px',
               textAlign: 'left'
@@ -280,7 +283,7 @@ export default function Footer({ onNavigateSection }) {
               <button
                 type="button"
                 onClick={() => setSupportModal(null)}
-                style={{ background: 'none', border: 'none', color: '#d4d4d8', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', boxShadow: 'none', color: '#d4d4d8', cursor: 'pointer' }}
               >
                 <X size={18} />
               </button>
@@ -289,8 +292,8 @@ export default function Footer({ onNavigateSection }) {
             {supportSubmitted ? (
               <div
                 style={{
-                  backgroundColor: '#26262c',
-                  border: '1px solid #71717a',
+                  background: 'linear-gradient(180deg, #27272e 0%, #141418 100%)',
+                  border: '1px solid #636370',
                   color: '#ffffff',
                   padding: '14px',
                   borderRadius: '10px',
@@ -315,8 +318,8 @@ export default function Footer({ onNavigateSection }) {
                     boxSizing: 'border-box',
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    backgroundColor: '#111114',
-                    border: '1px solid #52525b',
+                    backgroundColor: '#0b0b0e',
+                    border: '1px solid #484854',
                     color: '#ffffff',
                     fontSize: '13.5px'
                   }}
@@ -332,8 +335,8 @@ export default function Footer({ onNavigateSection }) {
                     boxSizing: 'border-box',
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    backgroundColor: '#111114',
-                    border: '1px solid #52525b',
+                    backgroundColor: '#0b0b0e',
+                    border: '1px solid #484854',
                     color: '#ffffff',
                     fontSize: '13.5px',
                     resize: 'vertical'
@@ -342,9 +345,9 @@ export default function Footer({ onNavigateSection }) {
                 <button
                   type="submit"
                   style={{
-                    backgroundColor: '#27272a',
+                    background: 'linear-gradient(180deg, #3e3e48 0%, #1d1d23 48%, #0c0c0f 52%, #19191f 100%)',
                     color: '#ffffff',
-                    border: '1px solid #ffffff',
+                    border: '1px solid rgba(255, 255, 255, 0.65)',
                     padding: '10px 16px',
                     borderRadius: '9px',
                     fontSize: '13.5px',
