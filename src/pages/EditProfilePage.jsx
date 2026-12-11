@@ -26,28 +26,40 @@ export default function EditProfilePage({
   setMediaFile,
   uploading
 }) {
-  const fileInputRef = useRef(null);
-  const [localPic, setLocalPic] = useState('');
-  const [selectedFileName, setSelectedFileName] = useState('');
-  const [updatedBanner, setUpdatedBanner] = useState('');
+  const avatarInputRef = useRef(null);
+  const memoryInputRef = useRef(null);
+
+  const [avatarPreview, setAvatarPreview] = useState('');
+  const [avatarFileName, setAvatarFileName] = useState('');
+  const [memoryFileName, setMemoryFileName] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   if (!selectedMember) return null;
 
-  const picToShow = localPic || memberForm?.avatar_url || selectedMember?.avatar_url || '';
+  const activePhotoSrc =
+    avatarPreview ||
+    memberForm?.avatar_url ||
+    selectedMember?.avatar_url ||
+    '';
 
-  const onSelectImage = (e) => {
+  const handleAvatarSelect = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUpdatedBanner('');
-    setSelectedFileName(file.name);
+
+    setSuccessMsg('');
+    setAvatarFileName(file.name);
+
     if (typeof setAvatarFile === 'function') {
       setAvatarFile(file);
     }
 
+    const blobUrl = URL.createObjectURL(file);
+    setAvatarPreview(blobUrl);
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setLocalPic(reader.result);
+        setAvatarPreview(reader.result);
         if (typeof setMemberForm === 'function') {
           setMemberForm((prev) => ({ ...prev, avatar_url: reader.result }));
         }
@@ -56,9 +68,18 @@ export default function EditProfilePage({
     reader.readAsDataURL(file);
   };
 
-  const onSaveClick = async (e) => {
+  const handleMemoryFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMemoryFileName(file.name);
+    if (typeof setMediaFile === 'function') {
+      setMediaFile(file);
+    }
+  };
+
+  const handleSaveSubmit = async (e) => {
     e.preventDefault();
-    setUpdatedBanner('Successfully updated!');
+    setSuccessMsg('Successfully updated!');
 
     if (typeof onSaveOwnProfile === 'function') {
       try {
@@ -69,7 +90,7 @@ export default function EditProfilePage({
     }
   };
 
-  const noticeText = updatedBanner || editSavedNotice;
+  const finalStatus = successMsg || editSavedNotice;
 
   const renderChoiceBox = (label, icon, choices, fieldKey, placeholder) => {
     const currentVal = memberForm?.[fieldKey] || '';
@@ -152,14 +173,27 @@ export default function EditProfilePage({
               </h2>
             </div>
 
-            {noticeText && (
-              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#6ee7b7', padding: '8px 14px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Check size={17} /> {noticeText}
+            {finalStatus && (
+              <div
+                style={{
+                  backgroundColor: '#064e3b',
+                  border: '1px solid #10b981',
+                  color: '#6ee7b7',
+                  padding: '8px 14px',
+                  borderRadius: '10px',
+                  fontSize: '13.5px',
+                  fontWeight: '800',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Check size={17} /> {finalStatus}
               </div>
             )}
           </div>
 
-          <form onSubmit={onSaveClick} style={{ display: 'grid', gap: '16px' }}>
+          <form onSubmit={handleSaveSubmit} style={{ display: 'grid', gap: '16px' }}>
             {!selectedIsGolden && (
               <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
@@ -212,9 +246,9 @@ export default function EditProfilePage({
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '14px', borderRadius: '10px', border: '1px solid #334155' }}>
-              {picToShow ? (
+              {activePhotoSrc ? (
                 <img
-                  src={picToShow}
+                  src={activePhotoSrc}
                   alt="Profile"
                   style={{ width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
                 />
@@ -226,15 +260,15 @@ export default function EditProfilePage({
               <div>
                 <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#e2e8f0', marginBottom: '6px' }}>Update Profile Picture:</div>
                 <input
-                  ref={fileInputRef}
+                  ref={avatarInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={onSelectImage}
+                  onChange={handleAvatarSelect}
                   style={{ fontSize: '12px', color: '#cbd5e1' }}
                 />
-                {(selectedFileName || avatarFile?.name) && (
-                  <div style={{ fontSize: '11.5px', color: '#34d399', marginTop: '4px', fontWeight: '600' }}>
-                    Selected: {selectedFileName || avatarFile?.name}
+                {(avatarFileName || avatarFile?.name) && (
+                  <div style={{ fontSize: '11.5px', color: '#34d399', marginTop: '4px', fontWeight: '700' }}>
+                    File read successfully: {avatarFileName || avatarFile?.name}
                   </div>
                 )}
               </div>
@@ -361,9 +395,9 @@ export default function EditProfilePage({
               <Save size={18} /> {savingMember ? 'Saving...' : 'Save'}
             </button>
 
-            {noticeText && (
+            {finalStatus && (
               <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#ecfdf5', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: '700', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                <Check size={18} color="#34d399" /> {noticeText}
+                <Check size={18} color="#34d399" /> {finalStatus}
               </div>
             )}
           </form>
@@ -395,7 +429,19 @@ export default function EditProfilePage({
                 onChange={(e) => setMemoryForm((prev) => ({ ...prev, title: e.target.value }))}
                 style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #475569', color: '#fff' }}
               />
-              <input type="file" accept="image/*,video/*" required onChange={(e) => setMediaFile(e.target.files?.[0] || null)} style={{ color: '#cbd5e1' }} />
+              <input
+                ref={memoryInputRef}
+                type="file"
+                accept="image/*,video/*"
+                required
+                onChange={handleMemoryFileSelect}
+                style={{ color: '#cbd5e1' }}
+              />
+              {memoryFileName && (
+                <div style={{ fontSize: '11.5px', color: '#34d399', fontWeight: '600' }}>
+                  File read successfully: {memoryFileName}
+                </div>
+              )}
               <button disabled={uploading} type="submit" style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>
                 {uploading ? 'Uploading...' : 'Upload Picture'}
               </button>
