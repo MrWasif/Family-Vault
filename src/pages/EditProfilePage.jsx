@@ -30,9 +30,10 @@ export default function EditProfilePage({
 
   if (!selectedMember) return null;
 
-  const activeAvatarSrc = avatarFile
-    ? URL.createObjectURL(avatarFile)
-    : memberForm.avatar_url || selectedMember.avatar_url || '';
+  const activeAvatarSrc =
+    avatarFile
+      ? URL.createObjectURL(avatarFile)
+      : memberForm.avatar_url || selectedMember.avatar_url || '';
 
   const renderChoiceBox = (label, icon, choices, fieldKey, placeholder) => {
     const currentVal = memberForm[fieldKey] || '';
@@ -118,7 +119,12 @@ export default function EditProfilePage({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '14px', borderRadius: '10px', border: '1px solid #334155' }}>
               {activeAvatarSrc ? (
-                <img src={activeAvatarSrc} alt="Profile Preview" style={{ width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }} />
+                <img
+                  key={activeAvatarSrc}
+                  src={activeAvatarSrc}
+                  alt="Profile Preview"
+                  style={{ width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
+                />
               ) : (
                 <div style={{ width: '68px', height: '68px', borderRadius: '50%', backgroundColor: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Camera size={26} color="#64748b" />
