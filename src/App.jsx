@@ -270,6 +270,20 @@ export default function App() {
   }, [currentUser]);
 
   useEffect(() => {
+    if (!isAuthorized || activeSection !== 'enter_family' || familyAvatarUrl) return;
+    let cancelled = false;
+    (async () => {
+      const found = await resolveFamilyAvatarFromStorage(activeFamilyTag, familyName);
+      if (!cancelled && found) {
+        setFamilyAvatarUrl(found);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthorized, activeSection, activeFamilyTag, familyName, familyAvatarUrl]);
+
+  useEffect(() => {
     if (viewMode === 'edit_profile' && selectedMemberId && members.length > 0 && !memberForm.full_name) {
       const fresh = members.find((m) => m.id === selectedMemberId);
       if (fresh) {
@@ -334,7 +348,7 @@ export default function App() {
 
   const resolveFamilyAvatarFromStorage = async (famTagVal, famNameVal) => {
     const cleanTag = normalizeTag(famTagVal);
-    const cleanNamePrefix = normalizeTag(famNameVal);
+    const cleanNamePrefix = normalizeTag((famNameVal || '').split(' ')[0] || famNameVal);
     try {
       const { data: files, error } = await supabase.storage
         .from('kinvault-media')
