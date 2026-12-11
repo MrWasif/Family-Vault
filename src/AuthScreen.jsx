@@ -19,7 +19,7 @@ async function hashPassword(password) {
 }
 
 export default function AuthScreen({ onLoginSuccess }) {
-  const [isSignUp, setIsSignUp] = useState(true);
+  const [isSignUp, setIsSignUp] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -151,7 +151,7 @@ export default function AuthScreen({ onLoginSuccess }) {
               FAMILY VAULT
             </h2>
             <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: '#94a3b8' }}>
-              Keep your family in your heart
+              {isSignUp ? 'Create a new account' : 'Log in to your account'}
             </p>
           </div>
 
@@ -307,7 +307,7 @@ export default function AuthScreen({ onLoginSuccess }) {
               </>
             ) : (
               <>
-                Need a new account?{' '}
+                Don&apos;t have an account?{' '}
                 <button
                   type="button"
                   onClick={() => { setIsSignUp(true); setErrorMsg(''); }}
@@ -329,27 +329,29 @@ export default function AuthScreen({ onLoginSuccess }) {
         </div>
       </div>
 
-      <div>
-        <button
-          type="button"
-          onClick={() => { setIsSignUp(false); setErrorMsg(''); }}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            backgroundColor: '#1e293b',
-            color: '#e2e8f0',
-            border: '1px solid #334155',
-            padding: '8px 14px',
-            borderRadius: '8px',
-            fontSize: '12.5px',
-            fontWeight: '600',
-            cursor: 'pointer'
-          }}
-        >
-          <ArrowLeft size={14} /> Back
-        </button>
-      </div>
+      {isSignUp && (
+        <div>
+          <button
+            type="button"
+            onClick={() => { setIsSignUp(false); setErrorMsg(''); }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: '#1e293b',
+              color: '#e2e8f0',
+              border: '1px solid #334155',
+              padding: '8px 14px',
+              borderRadius: '8px',
+              fontSize: '12.5px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            <ArrowLeft size={14} /> Back to Log In
+          </button>
+        </div>
+      )}
     </div>
   );
 }

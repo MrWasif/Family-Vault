@@ -6,9 +6,20 @@ import PublicFeed from './PublicFeed';
 import PrivateVaultView from './PrivateVaultView';
 import { Bell, X, User, Camera, ArrowLeft, Check, KeyRound, Plus, Edit3, Sparkles, Palette, Utensils, Shirt, FileText, Image as ImageIcon, Save, ShieldCheck, Trash2, Crown, CheckCircle2, Copy, Globe, Lock } from 'lucide-react';
 
+const SESSION_KEY = 'fv_app_session_v1';
+
 const COLOUR_CHOICES = ['Black', 'White', 'Blue', 'Red', 'Green', 'Purple', 'Silver', 'Yellow'];
 const FOOD_CHOICES = ['Kacchi Biryani', 'Hilsha Fish', 'Beef Tehari', 'Polao & Chicken', 'Burger', 'Pizza', 'Pitha', 'Ice Cream'];
 const DRESS_CHOICES = ['Panjabi', 'Saree', 'Shirt & Pant', 'T-Shirt & Jeans', 'Salwar Kameez', 'Suit'];
+
+function loadSavedSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
 
 function generateUniqueMemberId() {
   const randomPart = Math.floor(100000 + Math.random() * 900000);
@@ -92,17 +103,19 @@ function BottomBackBar({ onClick }) {
 }
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [activeSection, setActiveSection] = useState('home');
+  const initialSession = loadSavedSession();
+
+  const [currentUser, setCurrentUser] = useState(initialSession.currentUser || null);
+  const [activeSection, setActiveSection] = useState(initialSession.activeSection || 'home');
   const [members, setMembers] = useState([]);
   const [memories, setMemories] = useState([]);
 
-  const [isAuthorized, setIsAuthorized] = useState(false);
-  const [loggedInMemberId, setLoggedInMemberId] = useState(null);
-  const [isFamilyCreator, setIsFamilyCreator] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState(Boolean(initialSession.isAuthorized));
+  const [loggedInMemberId, setLoggedInMemberId] = useState(initialSession.loggedInMemberId || null);
+  const [isFamilyCreator, setIsFamilyCreator] = useState(Boolean(initialSession.isFamilyCreator));
   const [vaultError, setVaultError] = useState('');
-  const [familyName, setFamilyName] = useState('Our Beloved Family');
-  const [activeFamilyTag, setActiveFamilyTag] = useState('');
+  const [familyName, setFamilyName] = useState(initialSession.familyName || 'Our Beloved Family');
+  const [activeFamilyTag, setActiveFamilyTag] = useState(initialSession.activeFamilyTag || '');
 
   const [registeredFamilies, setRegisteredFamilies] = useState(() => {
     try {
@@ -135,9 +148,10 @@ export default function App() {
   const [secretKeyInput, setSecretKeyInput] = useState('');
   const [memberIdInput, setMemberIdInput] = useState('');
 
-  const [selectedMember, setSelectedMember] = useState(null);
+  const [selectedMemberId, setSelectedMemberId] = useState(initialSession.selectedMemberId || null);
+  const [selectedMemberFallback, setSelectedMemberFallback] = useState(initialSession.selectedMemberFallback || null);
   const [grandparentRolePreset, setGrandparentRolePreset] = useState('Grandfather');
-  const [viewMode, setViewMode] = useState('list');
+  const [viewMode, setViewMode] = useState(initialSession.viewMode || 'list');
 
   const [followedIds, setFollowedIds] = useState([]);
   const [lovedIds, setLovedIds] = useState([]);
@@ -171,13 +185,72 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
+    try {
+      if (!currentUser) {
+        localStorage.removeItem(SESSION_KEY);
+      } else {
+        localStorage.setItem(
+          SESSION_KEY,
+          JSON.stringify({
+            currentUser,
+            activeSection,
+            isAuthorized,
+            loggedInMemberId,
+            isFamilyCreator,
+            familyName,
+            activeFamilyTag,
+            selectedMemberId,
+            selectedMemberFallback,
+            viewMode
+          })
+        );
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+  }, [
+    currentUser,
+    activeSection,
+    isAuthorized,
+    loggedInMemberId,
+    isFamilyCreator,
+    familyName,
+    activeFamilyTag,
+    selectedMemberId,
+    selectedMemberFallback,
+    viewMode
+  ]);
+
+  useEffect(() => {
     if (currentUser) {
-      if (currentUser.family_name) {
+      if (currentUser.family_name && !initialSession.familyName) {
         setFamilyName(currentUser.family_name);
       }
       fetchData();
     }
   }, [currentUser]);
+
+  useEffect(() => {
+    if (viewMode === 'edit_profile' && selectedMemberId && members.length > 0 && !memberForm.full_name) {
+      const fresh = members.find((m) => m.id === selectedMemberId);
+      if (fresh) {
+        setSpecialDatesList(parseSpecialDatesList(fresh));
+        setMemberForm({
+          full_name: fresh.full_name || '',
+          relation: fresh.relation || `Family Member::${activeFamilyTag}`,
+          gender: fresh.gender || 'Male',
+          father_name: fresh.father_name || '',
+          mother_name: fresh.mother_name || '',
+          birth_date: fresh.birth_date || '',
+          favourite_colour: fresh.favourite_colour || '',
+          favourite_food: fresh.favourite_food || '',
+          favourite_dress: fresh.favourite_dress || '',
+          is_public: Boolean(fresh.is_public),
+          avatar_url: fresh.avatar_url || ''
+        });
+      }
+    }
+  }, [viewMode, selectedMemberId, members]);
 
   const saveFamiliesList = (list) => {
     setRegisteredFamilies(list);
@@ -227,6 +300,10 @@ export default function App() {
     const base = (rel || '').split('::')[0].toLowerCase();
     return ['grandfather', 'grandmother'].includes(base);
   };
+
+  const selectedMember = selectedMemberId
+    ? members.find((m) => m.id === selectedMemberId) || selectedMemberFallback
+    : null;
 
   const canEditMember = (member) => {
     if (!member) return false;
@@ -285,7 +362,6 @@ export default function App() {
     setFamRegSuccess(`Family "${newFamilyEntry.name}" registered! Now go to Member Registration to register members for this family.`);
   };
 
-  // MEMBER REGISTRATION: defaults to Private (is_public: false) so members don't automatically appear on Public Profiles
   const handleMemberRegistrationSubmit = async (e) => {
     e.preventDefault();
     setRegError('');
@@ -424,10 +500,12 @@ export default function App() {
   const handleOpenMemberProfile = async (member) => {
     if (isGrandparentRole(member.relation) && !isFamilyCreator) return;
     const nextViews = (member.views_count || 0) + 1;
-    setSelectedMember({ ...member, views_count: nextViews });
+    const updatedObj = { ...member, views_count: nextViews };
+    setSelectedMemberId(member.id);
+    setSelectedMemberFallback(updatedObj);
     setShowPicturesPanel(true);
     setViewMode('details');
-    setMembers(members.map((m) => (m.id === member.id ? { ...m, views_count: nextViews } : m)));
+    setMembers(members.map((m) => (m.id === member.id ? updatedObj : m)));
     await supabase.from('family_members').update({ views_count: nextViews }).eq('id', member.id);
   };
 
@@ -502,7 +580,8 @@ export default function App() {
 
   const openEditOwnProfilePage = (member) => {
     if (!canEditMember(member)) return;
-    setSelectedMember(member);
+    setSelectedMemberId(member.id);
+    setSelectedMemberFallback(member);
     setEditSavedNotice('');
     setSpecialDatesList(parseSpecialDatesList(member));
     setMemberForm({
@@ -544,7 +623,6 @@ export default function App() {
     const cleanedDates = specialDatesList.filter((item) => item.date.trim() || item.description.trim());
     const primaryDate = cleanedDates[0]?.date || null;
     const encodedDates = cleanedDates.length > 0 ? `JSON_DATES:${JSON.stringify(cleanedDates)}` : null;
-
     const nextPublicState = isGrandparentRole(selectedMember.relation) ? false : Boolean(memberForm.is_public);
 
     const payload = {
@@ -569,7 +647,7 @@ export default function App() {
     setSavingMember(false);
     if (!error) {
       const updated = { ...selectedMember, ...payload };
-      setSelectedMember(updated);
+      setSelectedMemberFallback(updated);
       setMembers(members.map((m) => (m.id === selectedMember.id ? updated : m)));
       setAvatarFile(null);
       setEditSavedNotice('Your information has been saved!');
@@ -709,7 +787,8 @@ export default function App() {
         activeSection={activeSection}
         setActiveSection={(sec) => {
           setActiveSection(sec);
-          setSelectedMember(null);
+          setSelectedMemberId(null);
+          setSelectedMemberFallback(null);
           setViewMode('list');
           setFamRegSuccess('');
           setFamRegError('');
@@ -717,8 +796,25 @@ export default function App() {
           setVaultError('');
         }}
         isAuthorized={isAuthorized}
-        onLockVault={() => { setIsAuthorized(false); setLoggedInMemberId(null); setIsFamilyCreator(false); setSelectedMember(null); setViewMode('list'); setActiveSection('home'); }}
-        onSignOut={() => { setCurrentUser(null); setIsAuthorized(false); setLoggedInMemberId(null); setIsFamilyCreator(false); setSelectedMember(null); setViewMode('list'); }}
+        onLockVault={() => {
+          setIsAuthorized(false);
+          setLoggedInMemberId(null);
+          setIsFamilyCreator(false);
+          setSelectedMemberId(null);
+          setSelectedMemberFallback(null);
+          setViewMode('list');
+          setActiveSection('home');
+        }}
+        onSignOut={() => {
+          setCurrentUser(null);
+          setIsAuthorized(false);
+          setLoggedInMemberId(null);
+          setIsFamilyCreator(false);
+          setSelectedMemberId(null);
+          setSelectedMemberFallback(null);
+          setViewMode('list');
+          localStorage.removeItem(SESSION_KEY);
+        }}
         username={currentUser.username}
       />
 
@@ -951,7 +1047,7 @@ export default function App() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <div>
-                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Father's Name *</label>
+                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Father&apos;s Name *</label>
                       <input
                         required
                         placeholder="Enter father's name"
@@ -961,7 +1057,7 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Mother's Name *</label>
+                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Mother&apos;s Name *</label>
                       <input
                         required
                         placeholder="Enter mother's name"
@@ -1073,7 +1169,8 @@ export default function App() {
               setIsAuthorized(false);
               setLoggedInMemberId(null);
               setIsFamilyCreator(false);
-              setSelectedMember(null);
+              setSelectedMemberId(null);
+              setSelectedMemberFallback(null);
               setViewMode('list');
             }}
           />
@@ -1159,8 +1256,8 @@ export default function App() {
                       )}
                     </div>
                     <div style={{ fontSize: '13.5px', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                      <div><strong>Father's Name:</strong> {selectedMember.father_name || 'Not added'}</div>
-                      <div><strong>Mother's Name:</strong> {selectedMember.mother_name || 'Not added'}</div>
+                      <div><strong>Father&apos;s Name:</strong> {selectedMember.father_name || 'Not added'}</div>
+                      <div><strong>Mother&apos;s Name:</strong> {selectedMember.mother_name || 'Not added'}</div>
                       <div><strong>Date of Birth:</strong> {selectedMember.birth_date || 'Not added'}</div>
                     </div>
                   </div>
@@ -1178,7 +1275,7 @@ export default function App() {
 
             <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '24px', marginBottom: '24px', display: 'grid', gap: '16px' }}>
               <h3 style={{ margin: 0, fontSize: '18px', color: '#38bdf8' }}>
-                Special Dates & Favourites of {selectedMember.full_name}
+                Special Dates &amp; Favourites of {selectedMember.full_name}
               </h3>
 
               <div style={{ display: 'grid', gap: '12px' }}>
@@ -1231,7 +1328,7 @@ export default function App() {
             {showPicturesPanel && (
               <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '24px' }}>
                 <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ImageIcon size={18} color="#38bdf8" /> {selectedMember.full_name}'s Pictures ({memberPhotos.length})
+                  <ImageIcon size={18} color="#38bdf8" /> {selectedMember.full_name}&apos;s Pictures ({memberPhotos.length})
                 </h3>
 
                 {memberPhotos.length === 0 ? (
@@ -1255,11 +1352,10 @@ export default function App() {
               </div>
             )}
 
-            <BottomBackBar onClick={() => { setSelectedMember(null); setViewMode('list'); }} />
+            <BottomBackBar onClick={() => { setSelectedMemberId(null); setSelectedMemberFallback(null); setViewMode('list'); }} />
           </div>
         )}
 
-        {/* DEDICATED SEPARATE EDIT PROFILE PAGE WITH PUBLIC / PRIVATE TOGGLE */}
         {isAuthorized && viewMode === 'edit_profile' && selectedMember && canEditMember(selectedMember) && (
           <div style={{ maxWidth: '760px', margin: '0 auto' }}>
             <div style={{ display: 'grid', gap: '24px' }}>
@@ -1280,7 +1376,6 @@ export default function App() {
                 </div>
 
                 <form onSubmit={handleSaveOwnProfile} style={{ display: 'grid', gap: '16px' }}>
-                  {/* PUBLIC / PRIVATE VISIBILITY OPTION (NON-GRANDPARENTS) */}
                   {!selectedIsGolden && (
                     <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '14px' }}>
                       <div style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
@@ -1359,11 +1454,11 @@ export default function App() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <div>
-                      <label style={{ fontSize: '12px', color: '#94a3b8' }}>Father's Name:</label>
+                      <label style={{ fontSize: '12px', color: '#94a3b8' }}>Father&apos;s Name:</label>
                       <input value={memberForm.father_name} onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }} />
                     </div>
                     <div>
-                      <label style={{ fontSize: '12px', color: '#94a3b8' }}>Mother's Name:</label>
+                      <label style={{ fontSize: '12px', color: '#94a3b8' }}>Mother&apos;s Name:</label>
                       <input value={memberForm.mother_name} onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '4px' }} />
                     </div>
                   </div>
@@ -1371,7 +1466,7 @@ export default function App() {
                   <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '16px', display: 'grid', gap: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                       <label style={{ fontSize: '13.5px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Sparkles size={16} /> Special Dates & Descriptions
+                        <Sparkles size={16} /> Special Dates &amp; Descriptions
                       </label>
                       <button
                         type="button"
@@ -1472,17 +1567,17 @@ export default function App() {
         {activeSection === 'about' && (
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
             <h2 style={{ marginTop: 0, color: '#38bdf8' }}>About Family Vault</h2>
-            <p><strong>Family Vault</strong> ("Keep your family in your heart") preserves family details, special dates, favourites, and pictures with personal Member ID protection.</p>
+            <p><strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with personal Member ID protection.</p>
             <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
         )}
 
         {activeSection === 'privacy' && (
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Privacy Policy & Terms of Condition</h2>
+            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Privacy Policy &amp; Terms of Condition</h2>
             <ul>
               <li><strong>Dual Verification:</strong> Entering your family requires both the Family Secret Key and your personal Member ID.</li>
-              <li><strong>Owner-Only Editing:</strong> Only the logged-in Member ID owner gets the edit icon beside their name to update their own profile, and only the family registrar can manage Grandfather & Grandmother.</li>
+              <li><strong>Owner-Only Editing:</strong> Only the logged-in Member ID owner gets the edit icon beside their name to update their own profile, and only the family registrar can manage Grandfather &amp; Grandmother.</li>
             </ul>
             <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
@@ -1490,7 +1585,7 @@ export default function App() {
 
         {activeSection === 'concern' && (
           <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern & Safety Promise</h2>
+            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern &amp; Safety Promise</h2>
             <p>Each member controls only their own personal profile using their unique Member ID.</p>
             <BottomBackBar onClick={() => setActiveSection('home')} />
           </div>
