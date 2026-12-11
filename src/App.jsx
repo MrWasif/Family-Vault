@@ -7,6 +7,7 @@ import PrivateVaultView from './PrivateVaultView';
 import { Bell, X, User, Camera, ArrowLeft, Check, KeyRound, Plus, Edit3, Sparkles, Palette, Utensils, Shirt, FileText, Image as ImageIcon, Save, ShieldCheck, Trash2, Crown, CheckCircle2, Copy, Globe, Lock } from 'lucide-react';
 
 const SESSION_KEY = 'fv_app_session_v1';
+const SAVED_CREDENTIALS_KEY = 'fv_saved_vault_credentials_v1';
 
 const COLOUR_CHOICES = ['Black', 'White', 'Blue', 'Red', 'Green', 'Purple', 'Silver', 'Yellow'];
 const FOOD_CHOICES = ['Kacchi Biryani', 'Hilsha Fish', 'Beef Tehari', 'Polao & Chicken', 'Burger', 'Pizza', 'Pitha', 'Ice Cream'];
@@ -15,6 +16,15 @@ const DRESS_CHOICES = ['Panjabi', 'Saree', 'Shirt & Pant', 'T-Shirt & Jeans', 'S
 function loadSavedSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadSavedVaultCredentials() {
+  try {
+    const raw = localStorage.getItem(SAVED_CREDENTIALS_KEY);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
@@ -104,6 +114,7 @@ function BottomBackBar({ onClick }) {
 
 export default function App() {
   const initialSession = loadSavedSession();
+  const initialVaultCreds = loadSavedVaultCredentials();
 
   const [currentUser, setCurrentUser] = useState(initialSession.currentUser || null);
   const [activeSection, setActiveSection] = useState(initialSession.activeSection || 'home');
@@ -145,8 +156,8 @@ export default function App() {
   const [congratsData, setCongratsData] = useState(null);
   const [copied, setCopied] = useState(false);
 
-  const [secretKeyInput, setSecretKeyInput] = useState('');
-  const [memberIdInput, setMemberIdInput] = useState('');
+  const [secretKeyInput, setSecretKeyInput] = useState(initialVaultCreds.secretKey || '');
+  const [memberIdInput, setMemberIdInput] = useState(initialVaultCreds.memberId || '');
 
   const [selectedMemberId, setSelectedMemberId] = useState(initialSession.selectedMemberId || null);
   const [selectedMemberFallback, setSelectedMemberFallback] = useState(initialSession.selectedMemberFallback || null);
@@ -261,6 +272,20 @@ export default function App() {
     }
   };
 
+  const persistVaultCredentials = (memberIdVal, secretKeyVal) => {
+    try {
+      localStorage.setItem(
+        SAVED_CREDENTIALS_KEY,
+        JSON.stringify({
+          memberId: memberIdVal || '',
+          secretKey: secretKeyVal || ''
+        })
+      );
+    } catch (e) {
+      console.warn(e);
+    }
+  };
+
   const fetchData = async () => {
     try {
       const { data: membersData } = await supabase
@@ -347,6 +372,7 @@ export default function App() {
 
     const updatedFamilies = [newFamilyEntry, ...registeredFamilies];
     saveFamiliesList(updatedFamilies);
+    persistVaultCredentials(memberIdInput, famRegSecretKey.trim());
 
     setFamilyName(famRegName.trim());
     setActiveFamilyTag(newTag);
@@ -408,6 +434,7 @@ export default function App() {
 
     await fetchData();
     setMemberIdInput(generatedCode);
+    persistVaultCredentials(generatedCode, secretKeyInput);
     setCongratsData({
       name: cleanName,
       username: cleanUsername,
@@ -441,6 +468,7 @@ export default function App() {
       return setVaultError('Incorrect Family Secret Key for this Member ID!');
     }
 
+    persistVaultCredentials(cleanedCode, secretKeyInput.trim());
     setActiveFamilyTag(memberFamTag);
     setFamilyName(matchedFamObj?.name || currentUser.family_name || 'Our Beloved Family');
     setIsFamilyCreator(true);
@@ -472,6 +500,8 @@ export default function App() {
       f.tag === activeFamilyTag ? { ...f, secretHash: newHash } : f
     );
     saveFamiliesList(updatedList);
+    persistVaultCredentials(memberIdInput, newSecretKey);
+    setSecretKeyInput(newSecretKey);
     if (currentUser.id) {
       await supabase.from('app_users').update({ secret_key_hash: newHash, security_hint: newHash }).eq('id', currentUser.id);
     }
@@ -841,7 +871,7 @@ export default function App() {
               <button onClick={() => setShowKeyModal(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={18} /></button>
             </div>
             <form onSubmit={handleUpdateSecretKey} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-              <input maxLength={5} type="password" placeholder="New 5-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#fff' }} />
+              <input maxLength={5} type="password" autoComplete="new-password" placeholder="New 5-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #475569', backgroundColor: '#0f172a', color: '#fff' }} />
               <button type="submit" style={{ backgroundColor: '#f59e0b', color: '#0f172a', border: 'none', padding: '9px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>Save</button>
               {keySavedMsg && <span style={{ color: '#34d399', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px' }}><Check size={16} /> Updated!</span>}
             </form>
@@ -882,10 +912,13 @@ export default function App() {
                 </div>
               )}
 
-              <form onSubmit={handleFamilyRegistrationSubmit} style={{ display: 'grid', gap: '14px' }}>
+              <form id="family-registration-form" name="family_registration" method="post" action="#" onSubmit={handleFamilyRegistrationSubmit} style={{ display: 'grid', gap: '14px' }}>
                 <div>
-                  <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Name *</label>
+                  <label htmlFor="fv-fam-name" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Name *</label>
                   <input
+                    id="fv-fam-name"
+                    name="family_name"
+                    autoComplete="organization"
                     required
                     placeholder="e.g., Hazibari"
                     value={famRegName}
@@ -895,9 +928,12 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key (5 characters) *</label>
+                  <label htmlFor="fv-fam-secret-key" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key (5 characters) *</label>
                   <input
+                    id="fv-fam-secret-key"
+                    name="family_secret_key"
                     type="password"
+                    autoComplete="new-password"
                     maxLength={5}
                     required
                     placeholder="Enter 5-character secret key"
@@ -989,11 +1025,13 @@ export default function App() {
                   </div>
                 )}
 
-                <form onSubmit={handleMemberRegistrationSubmit} style={{ display: 'grid', gap: '14px' }}>
+                <form id="member-registration-form" name="member_registration" method="post" action="#" onSubmit={handleMemberRegistrationSubmit} style={{ display: 'grid', gap: '14px' }}>
                   {registeredFamilies.length > 0 && (
                     <div>
-                      <label style={{ fontSize: '12.5px', color: '#fbbf24', fontWeight: '700' }}>Select Registered Family *</label>
+                      <label htmlFor="fv-reg-family" style={{ fontSize: '12.5px', color: '#fbbf24', fontWeight: '700' }}>Select Registered Family *</label>
                       <select
+                        id="fv-reg-family"
+                        name="family_tag"
                         required
                         value={regForm.family_tag || activeFamilyTag || registeredFamilies[0]?.tag}
                         onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
@@ -1024,8 +1062,11 @@ export default function App() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <div>
-                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Username *</label>
+                      <label htmlFor="fv-reg-username" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Username *</label>
                       <input
+                        id="fv-reg-username"
+                        name="member_username"
+                        autoComplete="username"
                         required
                         placeholder="e.g., wasif_mahmud"
                         value={regForm.username}
@@ -1034,8 +1075,11 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Name *</label>
+                      <label htmlFor="fv-reg-fullname" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Name *</label>
                       <input
+                        id="fv-reg-fullname"
+                        name="full_name"
+                        autoComplete="name"
                         required
                         placeholder="Enter full name"
                         value={regForm.full_name}
@@ -1047,8 +1091,10 @@ export default function App() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <div>
-                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Father&apos;s Name *</label>
+                      <label htmlFor="fv-reg-father" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Father&apos;s Name *</label>
                       <input
+                        id="fv-reg-father"
+                        name="father_name"
                         required
                         placeholder="Enter father's name"
                         value={regForm.father_name}
@@ -1057,8 +1103,10 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Mother&apos;s Name *</label>
+                      <label htmlFor="fv-reg-mother" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Mother&apos;s Name *</label>
                       <input
+                        id="fv-reg-mother"
+                        name="mother_name"
                         required
                         placeholder="Enter mother's name"
                         value={regForm.mother_name}
@@ -1069,9 +1117,12 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Date of Birth *</label>
+                    <label htmlFor="fv-reg-dob" style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600' }}>Date of Birth *</label>
                     <input
+                      id="fv-reg-dob"
+                      name="birth_date"
                       type="date"
+                      autoComplete="bday"
                       required
                       value={regForm.birth_date}
                       onChange={(e) => setRegForm({ ...regForm, birth_date: e.target.value })}
@@ -1099,7 +1150,7 @@ export default function App() {
             <div style={{ backgroundColor: '#1e293b', border: '1px solid #38bdf8', borderRadius: '16px', padding: '28px' }}>
               <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#38bdf8' }}>Enter Your Family</h2>
               <p style={{ margin: '0 0 18px 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-                Enter your <strong>Family Secret Key</strong> and your <strong>Member ID</strong> to open your family details.
+                Enter your <strong>Member ID</strong> and <strong>Family Secret Key</strong> to open your family details.
               </p>
 
               {vaultError && (
@@ -1108,28 +1159,34 @@ export default function App() {
                 </div>
               )}
 
-              <form onSubmit={handleEnterFamilySubmit} style={{ display: 'grid', gap: '14px' }}>
+              <form id="enter-family-vault-form" name="enter_family" method="post" action="#" onSubmit={handleEnterFamilySubmit} style={{ display: 'grid', gap: '14px' }}>
                 <div>
-                  <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key *</label>
+                  <label htmlFor="fv-vault-member-id" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Member ID *</label>
                   <input
-                    type="password"
-                    required
-                    placeholder="Enter Family Secret Key"
-                    value={secretKeyInput}
-                    onChange={(e) => setSecretKeyInput(e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '5px' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Member ID *</label>
-                  <input
+                    id="fv-vault-member-id"
+                    name="member_id"
                     type="text"
+                    autoComplete="username"
                     required
                     placeholder="e.g., FV-123456"
                     value={memberIdInput}
                     onChange={(e) => setMemberIdInput(e.target.value)}
                     style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', fontFamily: 'monospace', fontSize: '15px', fontWeight: '700', marginTop: '5px' }}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="fv-vault-secret-key" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key *</label>
+                  <input
+                    id="fv-vault-secret-key"
+                    name="secret_key"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    placeholder="Enter Family Secret Key"
+                    value={secretKeyInput}
+                    onChange={(e) => setSecretKeyInput(e.target.value)}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '5px' }}
                   />
                 </div>
 

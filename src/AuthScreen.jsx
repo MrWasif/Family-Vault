@@ -23,7 +23,7 @@ export default function AuthScreen({ onLoginSuccess }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPasswords, setShowPasswords] = useState(true);
+  const [showPasswords, setShowPasswords] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -31,7 +31,8 @@ export default function AuthScreen({ onLoginSuccess }) {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!username.trim()) {
+    const cleanUser = username.trim();
+    if (!cleanUser) {
       return setErrorMsg('Please enter your username.');
     }
 
@@ -51,7 +52,7 @@ export default function AuthScreen({ onLoginSuccess }) {
         const { data: existing, error: checkError } = await supabase
           .from('app_users')
           .select('id')
-          .eq('username', username.trim())
+          .eq('username', cleanUser)
           .maybeSingle();
 
         if (checkError) {
@@ -68,7 +69,7 @@ export default function AuthScreen({ onLoginSuccess }) {
           .from('app_users')
           .insert([
             {
-              username: username.trim(),
+              username: cleanUser,
               password: passwordHash,
               security_hint: passwordHash
             }
@@ -86,7 +87,7 @@ export default function AuthScreen({ onLoginSuccess }) {
         const { data: userRow, error: loginError } = await supabase
           .from('app_users')
           .select('*')
-          .eq('username', username.trim())
+          .eq('username', cleanUser)
           .maybeSingle();
 
         setLoading(false);
@@ -170,13 +171,23 @@ export default function AuthScreen({ onLoginSuccess }) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '14px' }}>
+          <form
+            id={isSignUp ? 'family-vault-signup-form' : 'family-vault-login-form'}
+            name={isSignUp ? 'signup' : 'login'}
+            method="post"
+            action="#"
+            onSubmit={handleSubmit}
+            style={{ display: 'grid', gap: '14px' }}
+          >
             <div>
-              <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <label htmlFor="fv-auth-username" style={{ fontSize: '12.5px', fontWeight: '700', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <User size={14} color="#38bdf8" /> Username
               </label>
               <input
+                id="fv-auth-username"
+                name="username"
                 type="text"
+                autoComplete="username"
                 required
                 placeholder="Enter your username"
                 value={username}
@@ -197,7 +208,7 @@ export default function AuthScreen({ onLoginSuccess }) {
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <label htmlFor="fv-auth-password" style={{ fontSize: '12.5px', fontWeight: '700', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Lock size={14} color="#38bdf8" /> Password
                 </label>
                 <button
@@ -220,7 +231,10 @@ export default function AuthScreen({ onLoginSuccess }) {
                 </button>
               </div>
               <input
+                id="fv-auth-password"
+                name="password"
                 type={showPasswords ? 'text' : 'password'}
+                autoComplete={isSignUp ? 'new-password' : 'current-password'}
                 required
                 placeholder="Enter your password"
                 value={password}
@@ -241,11 +255,14 @@ export default function AuthScreen({ onLoginSuccess }) {
 
             {isSignUp && (
               <div>
-                <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <label htmlFor="fv-auth-confirm-password" style={{ fontSize: '12.5px', fontWeight: '700', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Lock size={14} color="#38bdf8" /> Confirm Password
                 </label>
                 <input
+                  id="fv-auth-confirm-password"
+                  name="confirm_password"
                   type={showPasswords ? 'text' : 'password'}
+                  autoComplete="new-password"
                   required
                   placeholder="Re-enter previous password"
                   value={confirmPassword}
