@@ -20,7 +20,6 @@ export default function Sidebar({
   onBack,
   displayName,
   username,
-  backLabel = 'Back',
   backTitle = 'Go back'
 }) {
   const navItems = [
@@ -202,7 +201,7 @@ export default function Sidebar({
               gap: '5px'
             }}
           >
-            <ArrowLeft size={14} /> {backLabel}
+            <ArrowLeft size={14} /> Back
           </button>
         </div>
       </div>

@@ -1053,15 +1053,6 @@ export default function App() {
   const resolvedDisplayName =
     currentUser?.full_name || currentUser?.name || currentUser?.username || 'Member';
 
-  const resolvedBackLabel =
-    viewMode === 'edit_profile'
-      ? 'Profile'
-      : viewMode === 'details' || viewMode === 'add_grandparent'
-        ? 'Vault'
-        : activeSection === 'enter_family' && isAuthorized
-          ? 'Gate'
-          : 'Home';
-
   return (
     <>
       <style>{`
@@ -1153,8 +1144,7 @@ export default function App() {
           onBack={handleGlobalBack}
           displayName={resolvedDisplayName}
           username={currentUser.username}
-          backLabel={resolvedBackLabel}
-          backTitle={`Back to ${resolvedBackLabel}`}
+          backTitle="Back"
         />
 
         <main
