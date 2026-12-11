@@ -450,41 +450,12 @@ export default function FamilyVaultDashboardPage({
                 borderRadius: '12px',
                 padding: '16px',
                 display: 'grid',
-                gap: '10px'
+                gap: '10px',
+                position: 'relative'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
-                  {gp.avatar_url ? (
-                    <img
-                      src={gp.avatar_url}
-                      alt={gp.full_name}
-                      style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: '56px',
-                        height: '56px',
-                        borderRadius: '50%',
-                        backgroundColor: '#451a03',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#fbbf24',
-                        fontWeight: '700'
-                      }}
-                    >
-                      {(gp.full_name || 'G')[0]}
-                    </div>
-                  )}
-                  <div>
-                    <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '15px' }}>{gp.full_name}</div>
-                    <div style={{ fontSize: '12px', color: '#fbbf24', fontWeight: '600' }}>{gp.relation}</div>
-                  </div>
-                </div>
-
-                {isFamilyCreator && typeof onOpenEditOwnProfile === 'function' && (
+              {isFamilyCreator && typeof onOpenEditOwnProfile === 'function' && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button
                     type="button"
                     onClick={() => onOpenEditOwnProfile(gp)}
@@ -492,7 +463,7 @@ export default function FamilyVaultDashboardPage({
                       backgroundColor: '#291d06',
                       border: '1px solid #fbbf24',
                       color: '#fbbf24',
-                      padding: '5px 10px',
+                      padding: '4px 10px',
                       borderRadius: '7px',
                       fontSize: '11.5px',
                       fontWeight: '700',
@@ -501,7 +472,37 @@ export default function FamilyVaultDashboardPage({
                   >
                     Edit
                   </button>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '8px' }}>
+                {gp.avatar_url ? (
+                  <img
+                    src={gp.avatar_url}
+                    alt={gp.full_name}
+                    style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: '58px',
+                      height: '58px',
+                      borderRadius: '50%',
+                      backgroundColor: '#451a03',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#fbbf24',
+                      fontWeight: '700'
+                    }}
+                  >
+                    {(gp.full_name || 'G')[0]}
+                  </div>
                 )}
+                <div>
+                  <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '15px' }}>{gp.full_name}</div>
+                  <div style={{ fontSize: '12px', color: '#fbbf24', fontWeight: '600' }}>{gp.relation}</div>
+                </div>
               </div>
 
               <div style={{ fontSize: '12.5px', color: '#cbd5e1', display: 'grid', gap: '4px' }}>
@@ -564,37 +565,7 @@ export default function FamilyVaultDashboardPage({
                   gap: '10px'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', flex: 1 }}>
-                    {m.avatar_url ? (
-                      <img
-                        src={m.avatar_url}
-                        alt={m.full_name}
-                        style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: '52px',
-                          height: '52px',
-                          borderRadius: '50%',
-                          backgroundColor: '#1e293b',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: '#38bdf8',
-                          fontWeight: '700'
-                        }}
-                      >
-                        {(m.full_name || 'M')[0]}
-                      </div>
-                    )}
-                    <div>
-                      <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '14.5px' }}>{m.full_name}</div>
-                      <div style={{ fontSize: '12px', color: '#94a3b8' }}>{m.relation}</div>
-                    </div>
-                  </div>
-
+                <div style={{ display: 'flex', justifyContent: 'flex-end', minHeight: '24px' }}>
                   {isOwn && typeof onOpenEditOwnProfile === 'function' && (
                     <button
                       type="button"
@@ -603,7 +574,7 @@ export default function FamilyVaultDashboardPage({
                         backgroundColor: '#1e293b',
                         border: '1px solid #10b981',
                         color: '#34d399',
-                        padding: '5px 10px',
+                        padding: '4px 10px',
                         borderRadius: '7px',
                         fontSize: '11.5px',
                         fontWeight: '700',
@@ -613,6 +584,36 @@ export default function FamilyVaultDashboardPage({
                       Edit
                     </button>
                   )}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '8px' }}>
+                  {m.avatar_url ? (
+                    <img
+                      src={m.avatar_url}
+                      alt={m.full_name}
+                      style={{ width: '54px', height: '54px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '54px',
+                        height: '54px',
+                        borderRadius: '50%',
+                        backgroundColor: '#1e293b',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#38bdf8',
+                        fontWeight: '700'
+                      }}
+                    >
+                      {(m.full_name || 'M')[0]}
+                    </div>
+                  )}
+                  <div>
+                    <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '14.5px' }}>{m.full_name}</div>
+                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>{m.relation}</div>
+                  </div>
                 </div>
 
                 <div style={{ fontSize: '12.5px', color: '#cbd5e1', display: 'grid', gap: '4px' }}>
