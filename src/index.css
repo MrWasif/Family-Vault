@@ -1,13 +1,12 @@
 :root {
-  --page-bg: #f7f9f3;
-  --card-white: #ffffff;
-  --card-olive-tint: #f1f5ea;
-  --olive-main: #556b2f;
-  --olive-dark: #3b4d1e;
-  --olive-soft: #e3ecd6;
-  --olive-border: #c5d3b4;
-  --ink-dark: #1b2413;
-  --ink-muted: #4b5a3c;
+  --fv-black: #09090b;
+  --fv-ash-dark: #141417;
+  --fv-ash-card: #1c1c21;
+  --fv-ash-soft: #26262c;
+  --fv-border: #32323a;
+  --fv-border-strong: #52525b;
+  --fv-white: #ffffff;
+  --fv-ash-text: #d4d4d8;
 }
 
 * {
@@ -19,71 +18,62 @@ body,
 #root {
   margin: 0;
   padding: 0;
-  background-color: var(--page-bg) !important;
-  color: var(--ink-dark) !important;
+  background-color: var(--fv-black) !important;
+  color: var(--fv-white) !important;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Force White + Olive theme across all pages & nested containers */
+/* Main workspace & cards: strict Black & Ash */
 .fv-main,
 .fv-main div,
 .fv-main section,
 .fv-main article,
 .fv-main form,
 .fv-main header {
-  border-color: #c5d3b4 !important;
+  border-color: var(--fv-border) !important;
 }
 
-.fv-main [style*="background-color: rgb(11, 15, 25)"],
-.fv-main [style*="background-color: #0b0f19"],
-.fv-main [style*="background-color: rgb(15, 23, 42)"],
-.fv-main [style*="background-color: #0f172a"],
-.fv-main [style*="background: rgb(11, 15, 25)"],
-.fv-main [style*="background: #0b0f19"],
-.fv-main [style*="background: rgb(15, 23, 42)"],
-.fv-main [style*="background: #0f172a"] {
-  background-color: #f2f6ec !important;
-  background: #f2f6ec !important;
-  color: #1b2413 !important;
+.fv-main [style*="background-color"],
+.fv-main [style*="background:"] {
+  background-color: var(--fv-ash-card) !important;
+  background: var(--fv-ash-card) !important;
+  color: var(--fv-white) !important;
 }
 
-.fv-main [style*="background-color: rgb(30, 41, 59)"],
-.fv-main [style*="background-color: #1e293b"],
-.fv-main [style*="background-color: rgb(17, 24, 39)"],
-.fv-main [style*="background-color: #111827"],
-.fv-main [style*="background: rgb(30, 41, 59)"],
-.fv-main [style*="background: #1e293b"],
-.fv-main [style*="background: linear-gradient"] {
-  background-color: #ffffff !important;
-  background: #ffffff !important;
-  color: #1b2413 !important;
+.fv-main div[style*="border-radius: 12px"] div[style*="background"],
+.fv-main div[style*="border-radius: 16px"] div[style*="background"],
+.fv-main form > div[style*="background"] {
+  background-color: var(--fv-ash-dark) !important;
+  background: var(--fv-ash-dark) !important;
+  color: var(--fv-white) !important;
 }
 
-/* Auth / Login screen outside .fv-shell */
-#root > div:not(.fv-shell),
-#root > div:not(.fv-shell) div {
-  background-color: #ffffff !important;
-  color: #1b2413 !important;
-  border-color: #c5d3b4 !important;
-}
-
+/* Login / Auth view outside .fv-shell */
 #root > div:not(.fv-shell) {
-  background: linear-gradient(135deg, #f7f9f3 0%, #e6eed9 100%) !important;
+  background-color: var(--fv-black) !important;
+  background: var(--fv-black) !important;
+  color: var(--fv-white) !important;
 }
 
-/* Inputs, Selects, Textareas & File Inputs */
+#root > div:not(.fv-shell) div {
+  background-color: var(--fv-ash-card) !important;
+  color: var(--fv-white) !important;
+  border-color: var(--fv-border) !important;
+}
+
+/* Inputs, Selects & Textareas */
 input,
 select,
 textarea {
-  background-color: #ffffff !important;
-  color: #1b2413 !important;
-  border: 1.5px solid #b5c5a2 !important;
+  background-color: var(--fv-ash-dark) !important;
+  color: var(--fv-white) !important;
+  border: 1px solid var(--fv-border-strong) !important;
   font-weight: 500;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #6b7b5b !important;
+  color: #a1a1aa !important;
   opacity: 1 !important;
 }
 
@@ -91,82 +81,55 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none !important;
-  border-color: #556b2f !important;
-  box-shadow: 0 0 0 3px rgba(85, 107, 47, 0.16) !important;
+  border-color: var(--fv-white) !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14) !important;
 }
 
-/* High-contrast readable text colors everywhere (no invisible white text on white/light cards) */
-.fv-main h1,
-.fv-main h2,
-.fv-main h3,
-.fv-main h4,
-.fv-main label,
-.fv-main strong,
-.fv-main b,
-#root > div:not(.fv-shell) h1,
-#root > div:not(.fv-shell) h2,
-#root > div:not(.fv-shell) h3,
-#root > div:not(.fv-shell) h4,
-#root > div:not(.fv-shell) label,
-#root > div:not(.fv-shell) strong {
-  color: #1b2413 !important;
+/* Crisp White & Ash font hierarchy everywhere */
+h1,
+h2,
+h3,
+h4,
+label,
+strong,
+b,
+button {
+  color: var(--fv-white) !important;
 }
 
-.fv-main p,
-.fv-main span,
-.fv-main div,
-#root > div:not(.fv-shell) p,
-#root > div:not(.fv-shell) span,
-#root > div:not(.fv-shell) div {
-  color: #2c3820;
+p,
+span,
+li,
+td,
+th,
+div {
+  color: var(--fv-ash-text);
 }
 
-.fv-main p[style*="color"],
-.fv-main span[style*="color"],
-.fv-main div[style*="color"] {
-  color: #475638 !important;
-}
-
-/* Primary Olive Buttons */
-button[type="submit"],
-.fv-main button[style*="background-color: rgb(2, 132, 199)"],
-.fv-main button[style*="background-color: rgb(14, 165, 233)"],
-.fv-main button[style*="background-color: rgb(56, 189, 248)"],
-.fv-main button[style*="background-color: rgb(37, 99, 235)"],
-.fv-main button[style*="background: rgb(2, 132, 199)"],
-.fv-main button[style*="background: rgb(14, 165, 233)"] {
-  background-color: #556b2f !important;
-  background: #556b2f !important;
-  border: 1px solid #3b4d1e !important;
+/* Buttons: Ash & White classy contrast */
+button[type="submit"] {
+  background-color: #27272a !important;
+  background: #27272a !important;
+  border: 1px solid #ffffff !important;
   color: #ffffff !important;
   font-weight: 700 !important;
 }
 
-button[type="submit"]:hover,
-.fv-main button[style*="background-color: rgb(2, 132, 199)"]:hover,
-.fv-main button[style*="background-color: rgb(14, 165, 233)"]:hover,
-.fv-main button[style*="background-color: rgb(37, 99, 235)"]:hover {
-  background-color: #3b4d1e !important;
-  background: #3b4d1e !important;
+button[type="submit"]:hover {
+  background-color: #3f3f46 !important;
+  background: #3f3f46 !important;
 }
 
-/* Secondary buttons / chips inside main content */
 .fv-main button:not([type="submit"]),
 #root > div:not(.fv-shell) button:not([type="submit"]) {
-  background-color: #e9f0df !important;
-  color: #283614 !important;
-  border: 1px solid #9eb385 !important;
+  background-color: var(--fv-ash-soft) !important;
+  color: var(--fv-white) !important;
+  border: 1px solid var(--fv-border-strong) !important;
   font-weight: 600;
 }
 
 .fv-main button:not([type="submit"]):hover,
 #root > div:not(.fv-shell) button:not([type="submit"]):hover {
-  background-color: #dbe6cc !important;
-}
-
-/* Sidebar active olive item & white label */
-.fv-sidebar button[style*="background-color: rgb(85, 107, 47)"],
-.fv-sidebar button[style*="background-color: rgb(85, 107, 47)"] span {
-  background-color: #556b2f !important;
-  color: #ffffff !important;
+  background-color: #32323a !important;
+  border-color: var(--fv-white) !important;
 }

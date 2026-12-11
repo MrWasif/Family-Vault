@@ -42,8 +42,8 @@ export default function Sidebar({
       style={{
         width: '250px',
         minWidth: '250px',
-        backgroundColor: '#ffffff',
-        borderRight: '1px solid #d5dec8',
+        backgroundColor: '#111114',
+        borderRight: '1px solid #2b2b32',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -52,11 +52,11 @@ export default function Sidebar({
       }}
     >
       <div>
-        <div style={{ padding: '0 8px 18px 8px', borderBottom: '1px solid #e3ead8', marginBottom: '16px' }}>
-          <div style={{ fontSize: '18px', fontWeight: '800', color: '#4c6228', letterSpacing: '0.5px' }}>
+        <div style={{ padding: '0 8px 18px 8px', borderBottom: '1px solid #2b2b32', marginBottom: '16px' }}>
+          <div style={{ fontSize: '18px', fontWeight: '800', color: '#ffffff', letterSpacing: '0.8px' }}>
             FAMILY VAULT
           </div>
-          <div style={{ fontSize: '11.5px', color: '#617052', marginTop: '3px' }}>
+          <div style={{ fontSize: '11.5px', color: '#a1a1aa', marginTop: '4px' }}>
             Keep your family in your heart
           </div>
         </div>
@@ -77,24 +77,24 @@ export default function Sidebar({
                   width: '100%',
                   padding: '10px 12px',
                   borderRadius: '10px',
-                  border: active ? '1px solid #556b2f' : '1px solid transparent',
-                  backgroundColor: active ? '#556b2f' : 'transparent',
-                  color: active ? '#ffffff' : '#2d3822',
+                  border: active ? '1px solid #ffffff' : '1px solid transparent',
+                  backgroundColor: active ? '#26262c' : 'transparent',
+                  color: '#ffffff',
                   fontSize: '13px',
-                  fontWeight: active ? '700' : '600',
+                  fontWeight: active ? '700' : '500',
                   cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'all 0.15s ease'
                 }}
               >
-                <Icon size={16} color={active ? '#ffffff' : '#556b2f'} />
-                <span style={{ color: active ? '#ffffff' : '#2d3822' }}>{item.label}</span>
+                <Icon size={16} color="#ffffff" />
+                <span style={{ color: '#ffffff' }}>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div style={{ borderTop: '1px solid #e3ead8', margin: '16px 0' }} />
+        <div style={{ borderTop: '1px solid #2b2b32', margin: '16px 0' }} />
 
         <nav style={{ display: 'grid', gap: '6px' }}>
           {infoItems.map((item) => {
@@ -112,27 +112,27 @@ export default function Sidebar({
                   width: '100%',
                   padding: '9px 12px',
                   borderRadius: '10px',
-                  border: active ? '1px solid #556b2f' : '1px solid transparent',
-                  backgroundColor: active ? '#556b2f' : 'transparent',
-                  color: active ? '#ffffff' : '#2d3822',
+                  border: active ? '1px solid #ffffff' : '1px solid transparent',
+                  backgroundColor: active ? '#26262c' : 'transparent',
+                  color: '#ffffff',
                   fontSize: '13px',
-                  fontWeight: active ? '700' : '600',
+                  fontWeight: active ? '700' : '500',
                   cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'all 0.15s ease'
                 }}
               >
-                <Icon size={16} color={active ? '#ffffff' : '#556b2f'} />
-                <span style={{ color: active ? '#ffffff' : '#2d3822' }}>{item.label}</span>
+                <Icon size={16} color="#ffffff" />
+                <span style={{ color: '#ffffff' }}>{item.label}</span>
               </button>
             );
           })}
         </nav>
       </div>
 
-      <div style={{ borderTop: '1px solid #e3ead8', paddingTop: '14px', marginTop: '24px' }}>
-        <div style={{ fontSize: '12px', color: '#5c6b4d', textAlign: 'center', marginBottom: '10px' }}>
-          Logged in as: <strong style={{ color: '#1c2414' }}>{shownUser}</strong>
+      <div style={{ borderTop: '1px solid #2b2b32', paddingTop: '14px', marginTop: '24px' }}>
+        <div style={{ fontSize: '12px', color: '#a1a1aa', textAlign: 'center', marginBottom: '10px' }}>
+          Logged in as: <strong style={{ color: '#ffffff' }}>{shownUser}</strong>
         </div>
 
         {isAuthorized && (
@@ -142,9 +142,9 @@ export default function Sidebar({
             style={{
               width: '100%',
               marginBottom: '8px',
-              backgroundColor: '#f3f6ed',
-              border: '1px solid #556b2f',
-              color: '#3f5122',
+              backgroundColor: '#1e1e24',
+              border: '1px solid #52525b',
+              color: '#ffffff',
               padding: '8px 10px',
               borderRadius: '8px',
               fontSize: '12.5px',
@@ -156,7 +156,7 @@ export default function Sidebar({
               gap: '6px'
             }}
           >
-            <Lock size={14} /> Lock Vault
+            <Lock size={14} color="#ffffff" /> Lock Vault
           </button>
         )}
 
@@ -166,9 +166,9 @@ export default function Sidebar({
             onClick={onSignOut}
             style={{
               flex: 1,
-              backgroundColor: '#fef2f2',
-              border: '1px solid #dc2626',
-              color: '#b91c1c',
+              backgroundColor: '#1c1c21',
+              border: '1px solid #52525b',
+              color: '#ffffff',
               padding: '9px 10px',
               borderRadius: '8px',
               fontSize: '12.5px',
@@ -180,7 +180,7 @@ export default function Sidebar({
               gap: '6px'
             }}
           >
-            <LogOut size={14} /> Sign Out
+            <LogOut size={14} color="#ffffff" /> Sign Out
           </button>
 
           <button
@@ -189,9 +189,9 @@ export default function Sidebar({
             onClick={onBack}
             style={{
               flex: 1,
-              backgroundColor: '#eef3e6',
-              border: '1px solid #8fa372',
-              color: '#3f5122',
+              backgroundColor: '#26262c',
+              border: '1px solid #71717a',
+              color: '#ffffff',
               padding: '9px 10px',
               borderRadius: '8px',
               fontSize: '12.5px',
@@ -203,7 +203,7 @@ export default function Sidebar({
               gap: '5px'
             }}
           >
-            <ArrowLeft size={14} /> Back
+            <ArrowLeft size={14} color="#ffffff" /> Back
           </button>
         </div>
       </div>
