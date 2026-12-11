@@ -16,6 +16,8 @@ export default function MemberRegistrationPage({
   setRegAvatarFile,
   registering
 }) {
+  const selectedTag = regForm.family_tag || activeFamilyTag || (registeredFamilies[0]?.tag || '');
+
   return (
     <div style={{ maxWidth: '620px', margin: '0 auto' }}>
       {congratsData ? (
@@ -59,7 +61,7 @@ export default function MemberRegistrationPage({
         <div style={{ backgroundColor: '#1e293b', border: '1px solid #10b981', borderRadius: '16px', padding: '28px' }}>
           <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#34d399' }}>Member Registration</h2>
           <p style={{ margin: '0 0 18px 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-            Select your registered <strong>Family</strong> and enter your details to generate your personal <strong>Member ID</strong>.
+            Select your registered <strong>Family</strong> (or enter Family Tag/Name) and fill in your details to join the family smoothly.
           </p>
 
           {regError && (
@@ -69,14 +71,14 @@ export default function MemberRegistrationPage({
           )}
 
           <form id="member-registration-form" name="member_registration" method="post" action="#" onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
-            {registeredFamilies.length > 0 && (
+            {registeredFamilies.length > 0 ? (
               <div>
                 <label htmlFor="fv-reg-family" style={{ fontSize: '12.5px', color: '#fbbf24', fontWeight: '700' }}>Select Registered Family *</label>
                 <select
                   id="fv-reg-family"
                   name="family_tag"
                   required
-                  value={regForm.family_tag || activeFamilyTag || registeredFamilies[0]?.tag}
+                  value={selectedTag}
                   onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
                   style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #fbbf24', color: '#fff', marginTop: '4px' }}
                 >
@@ -84,6 +86,19 @@ export default function MemberRegistrationPage({
                     <option key={f.tag} value={f.tag}>{f.name}</option>
                   ))}
                 </select>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="fv-reg-family-manual" style={{ fontSize: '12.5px', color: '#fbbf24', fontWeight: '700' }}>Family Name / Family Tag *</label>
+                <input
+                  id="fv-reg-family-manual"
+                  name="family_tag"
+                  required
+                  placeholder="e.g., hazibari_1234 or Hazibari"
+                  value={regForm.family_tag}
+                  onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #fbbf24', color: '#fff', marginTop: '4px' }}
+                />
               </div>
             )}
 

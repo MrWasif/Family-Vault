@@ -8,14 +8,15 @@ export default function EnterFamilyPage({
   setSecretKeyInput,
   vaultError,
   onClearError,
-  onSubmit
+  onSubmit,
+  onQuickSelectMember
 }) {
   return (
     <div style={{ maxWidth: '520px', margin: '0 auto' }}>
       <div style={{ backgroundColor: '#1e293b', border: '1px solid #38bdf8', borderRadius: '16px', padding: '28px' }}>
         <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#38bdf8' }}>Enter Your Family</h2>
         <p style={{ margin: '0 0 18px 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-          Enter your <strong>Member ID</strong> and <strong>Family Secret Key</strong> to open your family details.
+          Enter your <strong>Member ID</strong> and <strong>Family Secret Key</strong> to view all family members and their details.
         </p>
 
         {savedVaultProfiles.length > 0 && (
@@ -32,6 +33,7 @@ export default function EnterFamilyPage({
                     setMemberIdInput(prof.memberId);
                     setSecretKeyInput(prof.secretKey);
                     onClearError();
+                    if (onQuickSelectMember) onQuickSelectMember(prof);
                   }}
                   style={{ backgroundColor: '#1e293b', border: '1px solid #38bdf8', color: '#f8fafc', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
                 >
