@@ -33,6 +33,7 @@ export default function EditProfilePage({
   const [avatarFileName, setAvatarFileName] = useState('');
   const [memoryFileName, setMemoryFileName] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!selectedMember) return null;
 
@@ -47,19 +48,14 @@ export default function EditProfilePage({
     if (!file) return;
 
     setSuccessMsg('');
+    setErrorMsg('');
     setAvatarFileName(file.name);
-
-    if (typeof setAvatarFile === 'function') {
-      setAvatarFile(file);
-    }
+    setAvatarFile?.(file);
 
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setAvatarPreview(reader.result);
-        if (typeof setMemberForm === 'function') {
-          setMemberForm((prev) => ({ ...prev, avatar_url: reader.result }));
-        }
       }
     };
     reader.readAsDataURL(file);
@@ -69,21 +65,29 @@ export default function EditProfilePage({
     const file = e.target.files?.[0];
     if (!file) return;
     setMemoryFileName(file.name);
-    if (typeof setMediaFile === 'function') {
-      setMediaFile(file);
-    }
+    setMediaFile?.(file);
   };
 
   const handleSaveSubmit = async (e) => {
     e.preventDefault();
-    setSuccessMsg('Successfully updated!');
+    setSuccessMsg('');
+    setErrorMsg('');
 
-    if (typeof onSaveOwnProfile === 'function') {
-      try {
+    try {
+      if (typeof onSaveOwnProfile === 'function') {
         await onSaveOwnProfile(e);
-      } catch (err) {
-        console.warn(err);
       }
+      setAvatarFile?.(null);
+      setAvatarPreview('');
+      setAvatarFileName('');
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = '';
+      }
+      setSuccessMsg('Successfully updated!');
+    } catch (err) {
+      console.error(err);
+      setSuccessMsg('');
+      setErrorMsg(err?.message || 'Save failed');
     }
   };
 
@@ -394,6 +398,12 @@ export default function EditProfilePage({
             >
               <Save size={18} /> {savingMember ? 'Saving...' : 'Save'}
             </button>
+
+            {errorMsg && (
+              <div style={{ backgroundColor: '#450a0a', border: '1px solid #f87171', color: '#fecaca', padding: '10px 14px', borderRadius: '10px', fontSize: '13px', fontWeight: '700', textAlign: 'center' }}>
+                {errorMsg}
+              </div>
+            )}
 
             {finalStatus && (
               <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#ecfdf5', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: '700', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
