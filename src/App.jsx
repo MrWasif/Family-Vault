@@ -530,7 +530,7 @@ export default function App() {
     const activeAccountId = currentUser.id || currentUser.username;
     const creatorCheck = matchedFamObj?.creatorUserId
       ? matchedFamObj.creatorUserId === activeAccountId
-      : Boolean(currentUser.secret_key_hash);
+      : true;
 
     persistVaultCredentials(cleanedCode, secretKeyInput.trim(), matchedMember.full_name, memberFamTag);
     setActiveFamilyTag(memberFamTag);

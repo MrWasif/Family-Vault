@@ -9,7 +9,8 @@ import {
   Image as ImageIcon,
   Check,
   X,
-  Users
+  Users,
+  ChevronRight
 } from 'lucide-react';
 
 export default function FamilyVaultDashboardPage({
@@ -378,6 +379,7 @@ export default function FamilyVaultDashboardPage({
         )}
       </div>
 
+      {/* GRANDPARENT PROFILES */}
       <div
         style={{
           background: 'linear-gradient(145deg, #291d06 0%, #1e293b 100%)',
@@ -438,56 +440,104 @@ export default function FamilyVaultDashboardPage({
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '16px' }}>
           {grandparents.map((gp) => (
             <div
               key={gp.id}
-              onClick={() => onSelectMember?.(gp)}
               style={{
                 backgroundColor: '#0f172a',
                 border: '1px solid #fbbf24',
                 borderRadius: '12px',
                 padding: '16px',
-                cursor: 'pointer'
+                display: 'grid',
+                gap: '10px'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-                {gp.avatar_url ? (
-                  <img
-                    src={gp.avatar_url}
-                    alt={gp.full_name}
-                    style={{ width: '50px', height: '50px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }}
-                  />
-                ) : (
-                  <div
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
+                  {gp.avatar_url ? (
+                    <img
+                      src={gp.avatar_url}
+                      alt={gp.full_name}
+                      style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '56px',
+                        height: '56px',
+                        borderRadius: '50%',
+                        backgroundColor: '#451a03',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#fbbf24',
+                        fontWeight: '700'
+                      }}
+                    >
+                      {(gp.full_name || 'G')[0]}
+                    </div>
+                  )}
+                  <div>
+                    <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '15px' }}>{gp.full_name}</div>
+                    <div style={{ fontSize: '12px', color: '#fbbf24', fontWeight: '600' }}>{gp.relation}</div>
+                  </div>
+                </div>
+
+                {isFamilyCreator && typeof onOpenEditOwnProfile === 'function' && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditOwnProfile(gp)}
                     style={{
-                      width: '50px',
-                      height: '50px',
-                      borderRadius: '50%',
-                      backgroundColor: '#451a03',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      backgroundColor: '#291d06',
+                      border: '1px solid #fbbf24',
                       color: '#fbbf24',
-                      fontWeight: '700'
+                      padding: '5px 10px',
+                      borderRadius: '7px',
+                      fontSize: '11.5px',
+                      fontWeight: '700',
+                      cursor: 'pointer'
                     }}
                   >
-                    {(gp.full_name || 'G')[0]}
-                  </div>
+                    Edit
+                  </button>
                 )}
-                <div>
-                  <div style={{ fontWeight: '700', color: '#f8fafc' }}>{gp.full_name}</div>
-                  <div style={{ fontSize: '12px', color: '#fbbf24' }}>{gp.relation}</div>
-                </div>
               </div>
-              <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-                Father: {gp.father_name || 'Not added'} • Mother: {gp.mother_name || 'Not added'}
+
+              <div style={{ fontSize: '12.5px', color: '#cbd5e1', display: 'grid', gap: '4px' }}>
+                <div><strong>Date of Birth:</strong> {gp.birth_date || 'Not added'}</div>
+                <div><strong>Father&apos;s Name:</strong> {gp.father_name || 'Not added'}</div>
+                <div><strong>Mother&apos;s Name:</strong> {gp.mother_name || 'Not added'}</div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => onSelectMember?.(gp)}
+                style={{
+                  marginTop: '2px',
+                  width: '100%',
+                  backgroundColor: '#1e293b',
+                  border: '1px solid #475569',
+                  color: '#f8fafc',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between'
+                }}
+              >
+                <span>Click here to know more</span>
+                <ChevronRight size={15} color="#fbbf24" />
+              </button>
             </div>
           ))}
         </div>
       </div>
 
+      {/* FAMILY MEMBERS */}
       <div
         style={{
           backgroundColor: '#1e293b',
@@ -499,7 +549,7 @@ export default function FamilyVaultDashboardPage({
         <h3 style={{ margin: '0 0 14px 0', fontSize: '16px', color: '#38bdf8' }}>
           Family Members ({regularMembers.length})
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '16px' }}>
           {regularMembers.map((m) => {
             const isOwn = m.id === loggedInMemberId;
             return (
@@ -509,25 +559,24 @@ export default function FamilyVaultDashboardPage({
                   backgroundColor: '#0f172a',
                   border: '1px solid #334155',
                   borderRadius: '12px',
-                  padding: '16px'
+                  padding: '16px',
+                  display: 'grid',
+                  gap: '10px'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                  <div
-                    onClick={() => onSelectMember?.(m)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', flex: 1 }}
-                  >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', flex: 1 }}>
                     {m.avatar_url ? (
                       <img
                         src={m.avatar_url}
                         alt={m.full_name}
-                        style={{ width: '46px', height: '46px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
+                        style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
                       />
                     ) : (
                       <div
                         style={{
-                          width: '46px',
-                          height: '46px',
+                          width: '52px',
+                          height: '52px',
                           borderRadius: '50%',
                           backgroundColor: '#1e293b',
                           display: 'flex',
@@ -541,7 +590,7 @@ export default function FamilyVaultDashboardPage({
                       </div>
                     )}
                     <div>
-                      <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '14px' }}>{m.full_name}</div>
+                      <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '14.5px' }}>{m.full_name}</div>
                       <div style={{ fontSize: '12px', color: '#94a3b8' }}>{m.relation}</div>
                     </div>
                   </div>
@@ -554,7 +603,7 @@ export default function FamilyVaultDashboardPage({
                         backgroundColor: '#1e293b',
                         border: '1px solid #10b981',
                         color: '#34d399',
-                        padding: '5px 9px',
+                        padding: '5px 10px',
                         borderRadius: '7px',
                         fontSize: '11.5px',
                         fontWeight: '700',
@@ -566,15 +615,41 @@ export default function FamilyVaultDashboardPage({
                   )}
                 </div>
 
-                <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-                  Father: {m.father_name || 'Not added'} • Mother: {m.mother_name || 'Not added'}
+                <div style={{ fontSize: '12.5px', color: '#cbd5e1', display: 'grid', gap: '4px' }}>
+                  <div><strong>Date of Birth:</strong> {m.birth_date || 'Not added'}</div>
+                  <div><strong>Father&apos;s Name:</strong> {m.father_name || 'Not added'}</div>
+                  <div><strong>Mother&apos;s Name:</strong> {m.mother_name || 'Not added'}</div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectMember?.(m)}
+                  style={{
+                    marginTop: '2px',
+                    width: '100%',
+                    backgroundColor: '#1e293b',
+                    border: '1px solid #334155',
+                    color: '#e2e8f0',
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    fontSize: '12.5px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}
+                >
+                  <span>Click here to know more</span>
+                  <ChevronRight size={15} color="#38bdf8" />
+                </button>
               </div>
             );
           })}
         </div>
       </div>
 
+      {/* FAMILY MEMORIES */}
       <div
         style={{
           backgroundColor: '#1e293b',
