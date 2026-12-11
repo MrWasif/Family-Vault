@@ -27,31 +27,24 @@ export default function EditProfilePage({
   uploading
 }) {
   const fileInputRef = useRef(null);
-  const [previewSrc, setPreviewSrc] = useState('');
-  const [savedBanner, setSavedBanner] = useState('');
-  const [submittingNow, setSubmittingNow] = useState(false);
+  const [localPic, setLocalPic] = useState('');
+  const [updatedBanner, setUpdatedBanner] = useState('');
 
   if (!selectedMember) return null;
 
-  const currentAvatar =
-    previewSrc ||
-    memberForm?.avatar_url ||
-    selectedMember?.avatar_url ||
-    '';
+  const picToShow = localPic || memberForm?.avatar_url || selectedMember?.avatar_url || '';
 
-  const handlePhotoChange = (e) => {
+  const onSelectImage = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setSavedBanner('');
-    if (typeof setAvatarFile === 'function') {
-      setAvatarFile(file);
-    }
+    setUpdatedBanner('');
+    if (setAvatarFile) setAvatarFile(file);
 
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setPreviewSrc(reader.result);
-        if (typeof setMemberForm === 'function') {
+        setLocalPic(reader.result);
+        if (setMemberForm) {
           setMemberForm((prev) => ({ ...prev, avatar_url: reader.result }));
         }
       }
@@ -59,25 +52,16 @@ export default function EditProfilePage({
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = async (e) => {
+  const onSaveClick = async (e) => {
     e.preventDefault();
-    setSubmittingNow(true);
-    setSavedBanner('');
-
-    try {
-      if (typeof onSaveOwnProfile === 'function') {
-        await onSaveOwnProfile(e);
-      }
-    } catch (err) {
-      console.warn(err);
-    } finally {
-      setSubmittingNow(false);
-      setSavedBanner('Successfully updated!');
+    setUpdatedBanner('');
+    if (typeof onSaveOwnProfile === 'function') {
+      await onSaveOwnProfile(e);
     }
+    setUpdatedBanner('Successfully updated!');
   };
 
-  const statusText = savedBanner || editSavedNotice;
-  const isSaving = submittingNow || Boolean(savingMember);
+  const noticeText = updatedBanner || editSavedNotice;
 
   const renderChoiceBox = (label, icon, choices, fieldKey, placeholder) => {
     const currentVal = memberForm?.[fieldKey] || '';
@@ -90,7 +74,7 @@ export default function EditProfilePage({
         </label>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-          {choices.map((choice) => {
+          {(choices || []).map((choice) => {
             const active = selectedList.includes(choice);
             return (
               <button
@@ -160,27 +144,14 @@ export default function EditProfilePage({
               </h2>
             </div>
 
-            {statusText && (
-              <div
-                style={{
-                  backgroundColor: '#064e3b',
-                  border: '1px solid #10b981',
-                  color: '#6ee7b7',
-                  padding: '8px 14px',
-                  borderRadius: '10px',
-                  fontSize: '13.5px',
-                  fontWeight: '800',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Check size={17} /> {statusText}
+            {noticeText && (
+              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#6ee7b7', padding: '8px 14px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Check size={17} /> {noticeText}
               </div>
             )}
           </div>
 
-          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px' }}>
+          <form onSubmit={onSaveClick} style={{ display: 'grid', gap: '16px' }}>
             {!selectedIsGolden && (
               <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
@@ -233,11 +204,10 @@ export default function EditProfilePage({
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#0f172a', padding: '14px', borderRadius: '10px', border: '1px solid #334155' }}>
-              {currentAvatar ? (
+              {picToShow ? (
                 <img
-                  key={currentAvatar.slice(0, 60)}
-                  src={currentAvatar}
-                  alt="Profile Preview"
+                  src={picToShow}
+                  alt="Profile"
                   style={{ width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
                 />
               ) : (
@@ -251,7 +221,7 @@ export default function EditProfilePage({
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={handlePhotoChange}
+                  onChange={onSelectImage}
                   style={{ fontSize: '12px', color: '#cbd5e1' }}
                 />
                 {avatarFile && (
@@ -358,12 +328,12 @@ export default function EditProfilePage({
               </div>
             )}
 
-            {renderChoiceBox('Favourite Colour', <Palette size={14} />, colourChoices || [], 'favourite_colour', 'Selected or type favourite colour(s)...')}
-            {renderChoiceBox('Favourite Food', <Utensils size={14} />, foodChoices || [], 'favourite_food', 'Selected or type favourite food(s)...')}
-            {renderChoiceBox('Favourite Dress', <Shirt size={14} />, dressChoices || [], 'favourite_dress', 'Selected or type favourite dress(es)...')}
+            {renderChoiceBox('Favourite Colour', <Palette size={14} />, colourChoices, 'favourite_colour', 'Selected or type favourite colour(s)...')}
+            {renderChoiceBox('Favourite Food', <Utensils size={14} />, foodChoices, 'favourite_food', 'Selected or type favourite food(s)...')}
+            {renderChoiceBox('Favourite Dress', <Shirt size={14} />, dressChoices, 'favourite_dress', 'Selected or type favourite dress(es)...')}
 
             <button
-              disabled={isSaving}
+              disabled={Boolean(savingMember)}
               type="submit"
               style={{
                 backgroundColor: '#10b981',
@@ -380,27 +350,12 @@ export default function EditProfilePage({
                 gap: '8px'
               }}
             >
-              <Save size={18} /> {isSaving ? 'Saving...' : 'Save'}
+              <Save size={18} /> {savingMember ? 'Saving...' : 'Save'}
             </button>
 
-            {statusText && (
-              <div
-                style={{
-                  backgroundColor: '#064e3b',
-                  border: '1px solid #10b981',
-                  color: '#ecfdf5',
-                  padding: '12px 16px',
-                  borderRadius: '10px',
-                  fontSize: '14px',
-                  fontWeight: '700',
-                  textAlign: 'center',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px'
-                }}
-              >
-                <Check size={18} color="#34d399" /> {statusText}
+            {noticeText && (
+              <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#ecfdf5', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: '700', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                <Check size={18} color="#34d399" /> {noticeText}
               </div>
             )}
           </form>
