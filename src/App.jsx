@@ -8,6 +8,7 @@ import { Bell, X, User, Camera, ArrowLeft, Check, KeyRound, Plus, Edit3, Sparkle
 
 const SESSION_KEY = 'fv_app_session_v1';
 const SAVED_CREDENTIALS_KEY = 'fv_saved_vault_credentials_v1';
+const SAVED_PROFILES_KEY = 'fv_saved_vault_profiles_v1';
 
 const COLOUR_CHOICES = ['Black', 'White', 'Blue', 'Red', 'Green', 'Purple', 'Silver', 'Yellow'];
 const FOOD_CHOICES = ['Kacchi Biryani', 'Hilsha Fish', 'Beef Tehari', 'Polao & Chicken', 'Burger', 'Pizza', 'Pitha', 'Ice Cream'];
@@ -28,6 +29,15 @@ function loadSavedVaultCredentials() {
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
+  }
+}
+
+function loadSavedVaultProfiles() {
+  try {
+    const raw = localStorage.getItem(SAVED_PROFILES_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -115,6 +125,7 @@ function BottomBackBar({ onClick }) {
 export default function App() {
   const initialSession = loadSavedSession();
   const initialVaultCreds = loadSavedVaultCredentials();
+  const initialSavedProfiles = loadSavedVaultProfiles();
 
   const [currentUser, setCurrentUser] = useState(initialSession.currentUser || null);
   const [activeSection, setActiveSection] = useState(initialSession.activeSection || 'home');
@@ -136,6 +147,8 @@ export default function App() {
       return [];
     }
   });
+
+  const [savedVaultProfiles, setSavedVaultProfiles] = useState(initialSavedProfiles);
 
   const [famRegName, setFamRegName] = useState('');
   const [famRegSecretKey, setFamRegSecretKey] = useState('');
@@ -272,15 +285,32 @@ export default function App() {
     }
   };
 
-  const persistVaultCredentials = (memberIdVal, secretKeyVal) => {
+  const persistVaultCredentials = (memberIdVal, secretKeyVal, labelName = '') => {
+    const cleanId = (memberIdVal || '').trim().toUpperCase();
+    const cleanKey = (secretKeyVal || '').trim();
     try {
       localStorage.setItem(
         SAVED_CREDENTIALS_KEY,
         JSON.stringify({
-          memberId: memberIdVal || '',
-          secretKey: secretKeyVal || ''
+          memberId: cleanId,
+          secretKey: cleanKey
         })
       );
+
+      if (cleanId && cleanKey) {
+        const existing = loadSavedVaultProfiles();
+        const filtered = existing.filter((item) => item.memberId !== cleanId);
+        const nextProfiles = [
+          {
+            memberId: cleanId,
+            secretKey: cleanKey,
+            label: labelName || cleanId
+          },
+          ...filtered
+        ].slice(0, 8);
+        setSavedVaultProfiles(nextProfiles);
+        localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(nextProfiles));
+      }
     } catch (e) {
       console.warn(e);
     }
@@ -372,7 +402,8 @@ export default function App() {
 
     const updatedFamilies = [newFamilyEntry, ...registeredFamilies];
     saveFamiliesList(updatedFamilies);
-    persistVaultCredentials(memberIdInput, famRegSecretKey.trim());
+    setSecretKeyInput(famRegSecretKey.trim());
+    persistVaultCredentials(memberIdInput, famRegSecretKey.trim(), famRegName.trim());
 
     setFamilyName(famRegName.trim());
     setActiveFamilyTag(newTag);
@@ -434,7 +465,7 @@ export default function App() {
 
     await fetchData();
     setMemberIdInput(generatedCode);
-    persistVaultCredentials(generatedCode, secretKeyInput);
+    persistVaultCredentials(generatedCode, secretKeyInput, cleanName);
     setCongratsData({
       name: cleanName,
       username: cleanUsername,
@@ -468,7 +499,7 @@ export default function App() {
       return setVaultError('Incorrect Family Secret Key for this Member ID!');
     }
 
-    persistVaultCredentials(cleanedCode, secretKeyInput.trim());
+    persistVaultCredentials(cleanedCode, secretKeyInput.trim(), matchedMember.full_name);
     setActiveFamilyTag(memberFamTag);
     setFamilyName(matchedFamObj?.name || currentUser.family_name || 'Our Beloved Family');
     setIsFamilyCreator(true);
@@ -500,7 +531,7 @@ export default function App() {
       f.tag === activeFamilyTag ? { ...f, secretHash: newHash } : f
     );
     saveFamiliesList(updatedList);
-    persistVaultCredentials(memberIdInput, newSecretKey);
+    persistVaultCredentials(memberIdInput, newSecretKey, familyName);
     setSecretKeyInput(newSecretKey);
     if (currentUser.id) {
       await supabase.from('app_users').update({ secret_key_hash: newHash, security_hint: newHash }).eq('id', currentUser.id);
@@ -932,8 +963,8 @@ export default function App() {
                   <input
                     id="fv-fam-secret-key"
                     name="family_secret_key"
-                    type="password"
-                    autoComplete="new-password"
+                    type="text"
+                    autoComplete="off"
                     maxLength={5}
                     required
                     placeholder="Enter 5-character secret key"
@@ -1152,6 +1183,39 @@ export default function App() {
               <p style={{ margin: '0 0 18px 0', fontSize: '13.5px', color: '#cbd5e1' }}>
                 Enter your <strong>Member ID</strong> and <strong>Family Secret Key</strong> to open your family details.
               </p>
+
+              {savedVaultProfiles.length > 0 && (
+                <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '10px', padding: '10px 12px', marginBottom: '14px' }}>
+                  <div style={{ fontSize: '11.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
+                    Saved Member ID &amp; Secret Key (Click to auto-fill):
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {savedVaultProfiles.map((prof) => (
+                      <button
+                        key={prof.memberId}
+                        type="button"
+                        onClick={() => {
+                          setMemberIdInput(prof.memberId);
+                          setSecretKeyInput(prof.secretKey);
+                          setVaultError('');
+                        }}
+                        style={{
+                          backgroundColor: '#1e293b',
+                          border: '1px solid #38bdf8',
+                          color: '#f8fafc',
+                          padding: '6px 10px',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          fontWeight: '700',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {prof.memberId} • {prof.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {vaultError && (
                 <div style={{ backgroundColor: '#450a0a', border: '1px solid #ef4444', color: '#fca5a5', padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '14px' }}>
@@ -1542,112 +1606,4 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => setSpecialDatesList(specialDatesList.filter((_, i) => i !== index))}
-                              style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11.5px' }}
-                            >
-                              <Trash2 size={13} /> Remove
-                            </button>
-                          )}
-                        </div>
-                        <input
-                          type="text"
-                          placeholder="Enter special date (e.g., 29 September 2023)"
-                          value={entry.date}
-                          onChange={(e) => {
-                            const updated = [...specialDatesList];
-                            updated[index].date = e.target.value;
-                            setSpecialDatesList(updated);
-                          }}
-                          style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #475569', color: '#fff', fontSize: '13px' }}
-                        />
-                        <textarea
-                          rows={2}
-                          placeholder="Write description about this special date..."
-                          value={entry.description}
-                          onChange={(e) => {
-                            const updated = [...specialDatesList];
-                            updated[index].description = e.target.value;
-                            setSpecialDatesList(updated);
-                          }}
-                          style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #475569', color: '#fff', fontSize: '13px' }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  {renderFormChoiceBox('Favourite Colour', <Palette size={14} />, COLOUR_CHOICES, 'favourite_colour', 'Selected or type favourite colour(s)...')}
-                  {renderFormChoiceBox('Favourite Food', <Utensils size={14} />, FOOD_CHOICES, 'favourite_food', 'Selected or type favourite food(s)...')}
-                  {renderFormChoiceBox('Favourite Dress', <Shirt size={14} />, DRESS_CHOICES, 'favourite_dress', 'Selected or type favourite dress(es)...')}
-
-                  <button disabled={savingMember} type="submit" style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '13px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                    <Save size={18} /> {savingMember ? 'Saving...' : 'Save'}
-                  </button>
-                </form>
-              </div>
-
-              <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '24px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                  <h3 style={{ margin: 0, fontSize: '17px', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <ImageIcon size={18} color="#38bdf8" /> Pictures ({memberPhotos.length})
-                  </h3>
-                  <button type="button" onClick={() => setShowAddMemory(!showAddMemory)} style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Plus size={16} /> Add Picture
-                  </button>
-                </div>
-
-                {showAddMemory && (
-                  <form onSubmit={(e) => handleUploadMemory(e, selectedMember.id)} style={{ backgroundColor: '#0f172a', padding: '16px', borderRadius: '12px', marginBottom: '16px', display: 'grid', gap: '10px', border: '1px solid #334155' }}>
-                    <input required placeholder="Picture Caption / Title" value={memoryForm.title} onChange={(e) => setMemoryForm({ ...memoryForm, title: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #475569', color: '#fff' }} />
-                    <input type="file" accept="image/*,video/*" required onChange={(e) => setMediaFile(e.target.files[0])} style={{ color: '#cbd5e1' }} />
-                    <button disabled={uploading} type="submit" style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>
-                      {uploading ? 'Uploading...' : 'Upload Picture'}
-                    </button>
-                  </form>
-                )}
-
-                {memberPhotos.length > 0 && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
-                    {memberPhotos.map((p) => (
-                      <div key={p.id} style={{ backgroundColor: '#0f172a', borderRadius: '10px', overflow: 'hidden', border: '1px solid #334155' }}>
-                        <img src={p.media_url} alt={p.title} style={{ width: '100%', height: '130px', objectFit: 'cover' }} />
-                        <div style={{ padding: '8px', fontSize: '12.5px', fontWeight: '600' }}>{p.title}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <BottomBackBar onClick={() => setViewMode('list')} />
-          </div>
-        )}
-
-        {activeSection === 'about' && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>About Family Vault</h2>
-            <p><strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with personal Member ID protection.</p>
-            <BottomBackBar onClick={() => setActiveSection('home')} />
-          </div>
-        )}
-
-        {activeSection === 'privacy' && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Privacy Policy &amp; Terms of Condition</h2>
-            <ul>
-              <li><strong>Dual Verification:</strong> Entering your family requires both the Family Secret Key and your personal Member ID.</li>
-              <li><strong>Owner-Only Editing:</strong> Only the logged-in Member ID owner gets the edit icon beside their name to update their own profile, and only the family registrar can manage Grandfather &amp; Grandmother.</li>
-            </ul>
-            <BottomBackBar onClick={() => setActiveSection('home')} />
-          </div>
-        )}
-
-        {activeSection === 'concern' && (
-          <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '28px', lineHeight: '1.7' }}>
-            <h2 style={{ marginTop: 0, color: '#38bdf8' }}>Our Family Concern &amp; Safety Promise</h2>
-            <p>Each member controls only their own personal profile using their unique Member ID.</p>
-            <BottomBackBar onClick={() => setActiveSection('home')} />
-          </div>
-        )}
-      </main>
-    </div>
-  );
-}
+                              style={{
