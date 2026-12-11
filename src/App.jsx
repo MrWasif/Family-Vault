@@ -164,6 +164,7 @@ export default function App() {
   const [famRegSecretKey, setFamRegSecretKey] = useState('');
   const [famRegSuccess, setFamRegSuccess] = useState('');
   const [famRegError, setFamRegError] = useState('');
+  const [famAvatarFile, setFamAvatarFile] = useState(null);
 
   const [regForm, setRegForm] = useState({
     family_tag: '',
@@ -379,6 +380,25 @@ export default function App() {
     const secretHash = await hashText(famRegSecretKey.trim());
     const newTag = generateFamilyTag(famRegName.trim());
 
+    let familyAvatarUrl = '';
+    if (famAvatarFile) {
+      try {
+        const fileExt = famAvatarFile.name.split('.').pop();
+        const fileName = `family-${newTag}-${Date.now()}.${fileExt}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('kinvault-media')
+          .upload(fileName, famAvatarFile, { cacheControl: '0', upsert: true });
+        if (!uploadErr) {
+          const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
+          familyAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+        } else {
+          familyAvatarUrl = await fileToDataUrl(famAvatarFile);
+        }
+      } catch {
+        familyAvatarUrl = await fileToDataUrl(famAvatarFile);
+      }
+    }
+
     if (currentUser.id) {
       await supabase
         .from('app_users')
@@ -386,7 +406,7 @@ export default function App() {
         .eq('id', currentUser.id);
     }
 
-    const newFamilyEntry = { tag: newTag, name: famRegName.trim(), secretHash };
+    const newFamilyEntry = { tag: newTag, name: famRegName.trim(), secretHash, avatarUrl: familyAvatarUrl };
     const updatedFamilies = [newFamilyEntry, ...registeredFamilies];
     saveFamiliesList(updatedFamilies);
     setSecretKeyInput(famRegSecretKey.trim());
@@ -398,6 +418,7 @@ export default function App() {
     setCurrentUser({ ...currentUser, family_name: famRegName.trim(), secret_key_hash: secretHash, security_hint: secretHash });
     setFamRegName('');
     setFamRegSecretKey('');
+    setFamAvatarFile(null);
     setFamRegSuccess(`Family "${newFamilyEntry.name}" registered! Now go to Member Registration to add members.`);
   };
 
@@ -882,6 +903,8 @@ export default function App() {
               setFamRegSecretKey={setFamRegSecretKey}
               famRegError={famRegError}
               famRegSuccess={famRegSuccess}
+              famAvatarFile={famAvatarFile}
+              setFamAvatarFile={setFamAvatarFile}
               onSubmit={handleFamilyRegistrationSubmit}
             />
             <BottomBackBar onClick={() => setActiveSection('home')} />

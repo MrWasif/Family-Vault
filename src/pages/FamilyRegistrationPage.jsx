@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { Camera, Users, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function FamilyRegistrationPage({
   famRegName,
@@ -7,62 +8,265 @@ export default function FamilyRegistrationPage({
   setFamRegSecretKey,
   famRegError,
   famRegSuccess,
+  famAvatarFile,
+  setFamAvatarFile,
   onSubmit
 }) {
+  const famPhotoInputRef = useRef(null);
+  const [famPhotoPreview, setFamPhotoPreview] = useState('');
+  const [famPhotoName, setFamPhotoName] = useState('');
+
+  const handleFamilyPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFamPhotoName(file.name);
+    setFamAvatarFile?.(file);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setFamPhotoPreview(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFormSubmit = async (e) => {
+    await onSubmit?.(e);
+    setFamPhotoPreview('');
+    setFamPhotoName('');
+    if (famPhotoInputRef.current) {
+      famPhotoInputRef.current.value = '';
+    }
+  };
+
   return (
-    <div style={{ maxWidth: '540px', margin: '0 auto' }}>
-      <div style={{ backgroundColor: '#1e293b', border: '1px solid #fbbf24', borderRadius: '16px', padding: '28px' }}>
-        <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#fbbf24' }}>Family Registration</h2>
-        <p style={{ margin: '0 0 20px 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-          Register a new family with its own <strong>Family Name</strong> and 5-character <strong>Family Secret Key</strong>.
-        </p>
+    <div style={{ maxWidth: '680px', margin: '0 auto' }}>
+      <div
+        style={{
+          backgroundColor: '#1e293b',
+          border: '1px solid #334155',
+          borderRadius: '16px',
+          padding: '28px'
+        }}
+      >
+        <div style={{ marginBottom: '20px' }}>
+          <div
+            style={{
+              fontSize: '12px',
+              color: '#38bdf8',
+              fontWeight: '700',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              marginBottom: '6px'
+            }}
+          >
+            <Users size={15} /> Family Vault Setup
+          </div>
+          <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>
+            Family Registration
+          </h2>
+          <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#94a3b8' }}>
+            Register your family name, set a 5-character secret key, and set a family picture.
+          </p>
+        </div>
 
         {famRegError && (
-          <div style={{ backgroundColor: '#450a0a', border: '1px solid #ef4444', color: '#fca5a5', padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '14px' }}>
-            {famRegError}
+          <div
+            style={{
+              backgroundColor: '#450a0a',
+              border: '1px solid #f87171',
+              color: '#fecaca',
+              padding: '12px 14px',
+              borderRadius: '10px',
+              fontSize: '13px',
+              fontWeight: '600',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <AlertCircle size={17} /> {famRegError}
           </div>
         )}
 
         {famRegSuccess && (
-          <div style={{ backgroundColor: '#064e3b', border: '1px solid #10b981', color: '#6ee7b7', padding: '12px 14px', borderRadius: '8px', fontSize: '13.5px', fontWeight: '600', marginBottom: '14px' }}>
-            {famRegSuccess}
+          <div
+            style={{
+              backgroundColor: '#064e3b',
+              border: '1px solid #10b981',
+              color: '#a7f3d0',
+              padding: '12px 14px',
+              borderRadius: '10px',
+              fontSize: '13px',
+              fontWeight: '700',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <CheckCircle2 size={17} /> {famRegSuccess}
           </div>
         )}
 
-        <form id="family-registration-form" name="family_registration" method="post" action="#" onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
+        <form onSubmit={handleFormSubmit} style={{ display: 'grid', gap: '16px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+              backgroundColor: '#0f172a',
+              padding: '14px',
+              borderRadius: '12px',
+              border: '1px solid #334155',
+              flexWrap: 'wrap'
+            }}
+          >
+            {famPhotoPreview ? (
+              <img
+                src={famPhotoPreview}
+                alt="Family Preview"
+                style={{
+                  width: '72px',
+                  height: '72px',
+                  borderRadius: '14px',
+                  objectFit: 'cover',
+                  border: '2px solid #38bdf8'
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: '72px',
+                  height: '72px',
+                  borderRadius: '14px',
+                  backgroundColor: '#1e293b',
+                  border: '1px dashed #475569',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Camera size={26} color="#94a3b8" />
+              </div>
+            )}
+
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              <div style={{ fontSize: '13px', fontWeight: '700', color: '#e2e8f0', marginBottom: '6px' }}>
+                Family Picture (Optional):
+              </div>
+              <input
+                ref={famPhotoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFamilyPhotoChange}
+                style={{ display: 'none' }}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => famPhotoInputRef.current?.click()}
+                  style={{
+                    backgroundColor: '#1e293b',
+                    border: '1px solid #38bdf8',
+                    color: '#38bdf8',
+                    padding: '7px 14px',
+                    borderRadius: '8px',
+                    fontSize: '12.5px',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Choose Family Picture
+                </button>
+                <span
+                  style={{
+                    fontSize: '12px',
+                    color: famPhotoName || famAvatarFile?.name ? '#34d399' : '#94a3b8',
+                    fontWeight: '600'
+                  }}
+                >
+                  {famPhotoName || famAvatarFile?.name || 'No family picture chosen'}
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div>
-            <label htmlFor="fv-fam-name" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Name *</label>
+            <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
+              Family Name:
+            </label>
             <input
-              id="fv-fam-name"
-              name="family_name"
-              autoComplete="organization"
+              type="text"
               required
-              placeholder="e.g., Hazibari"
+              placeholder="e.g., Mahmud Family"
               value={famRegName}
               onChange={(e) => setFamRegName(e.target.value)}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '5px' }}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '11px 14px',
+                borderRadius: '10px',
+                backgroundColor: '#0f172a',
+                border: '1px solid #334155',
+                color: '#ffffff',
+                fontSize: '14px'
+              }}
             />
           </div>
 
           <div>
-            <label htmlFor="fv-fam-secret-key" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key (5 characters) *</label>
+            <label
+              style={{
+                fontSize: '12.5px',
+                color: '#cbd5e1',
+                fontWeight: '600',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                marginBottom: '6px'
+              }}
+            >
+              <KeyRound size={14} color="#fbbf24" /> Family Secret Key (Exactly 5 characters):
+            </label>
             <input
-              id="fv-fam-secret-key"
-              name="family_secret_key"
-              type="text"
-              autoComplete="off"
-              maxLength={5}
+              type="password"
               required
+              maxLength={5}
+              autoComplete="new-password"
               placeholder="Enter 5-character secret key"
               value={famRegSecretKey}
               onChange={(e) => setFamRegSecretKey(e.target.value)}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '5px' }}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '11px 14px',
+                borderRadius: '10px',
+                backgroundColor: '#0f172a',
+                border: '1px solid #334155',
+                color: '#ffffff',
+                fontSize: '14px'
+              }}
             />
           </div>
 
           <button
             type="submit"
-            style={{ backgroundColor: '#fbbf24', color: '#291d06', border: 'none', padding: '12px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', marginTop: '4px' }}
+            style={{
+              backgroundColor: '#0284c7',
+              color: '#ffffff',
+              border: 'none',
+              padding: '12px 18px',
+              borderRadius: '10px',
+              fontSize: '14.5px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              marginTop: '4px'
+            }}
           >
             Register Family
           </button>
