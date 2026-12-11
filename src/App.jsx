@@ -300,20 +300,28 @@ export default function App() {
     }
   };
 
-  const persistVaultCredentials = (memberIdVal, secretKeyVal, labelName = '', famTagVal = '') => {
+  const persistVaultCredentials = (memberIdVal, secretKeyVal, labelName = '', famTagVal = '', avatarUrlVal = '') => {
     const cleanId = (memberIdVal || '').trim().toUpperCase();
     const cleanKey = (secretKeyVal || '').trim();
     try {
       localStorage.setItem(
         SAVED_CREDENTIALS_KEY,
-        JSON.stringify({ memberId: cleanId, secretKey: cleanKey, familyTag: famTagVal })
+        JSON.stringify({ memberId: cleanId, secretKey: cleanKey, familyTag: famTagVal, avatarUrl: avatarUrlVal })
       );
 
       if (cleanId && cleanKey) {
         const existing = loadSavedVaultProfiles();
+        const prevMatch = existing.find((item) => item.memberId === cleanId);
+        const resolvedAvatar = avatarUrlVal || prevMatch?.avatarUrl || '';
         const filtered = existing.filter((item) => item.memberId !== cleanId);
         const nextProfiles = [
-          { memberId: cleanId, secretKey: cleanKey, label: labelName || cleanId, familyTag: famTagVal },
+          {
+            memberId: cleanId,
+            secretKey: cleanKey,
+            label: labelName || cleanId,
+            familyTag: famTagVal,
+            avatarUrl: resolvedAvatar
+          },
           ...filtered
         ].slice(0, 12);
         setSavedVaultProfiles(nextProfiles);
@@ -321,6 +329,33 @@ export default function App() {
       }
     } catch (e) {
       console.warn(e);
+    }
+  };
+
+  const resolveFamilyAvatarFromStorage = async (famTagVal, famNameVal) => {
+    const cleanTag = normalizeTag(famTagVal);
+    const cleanNamePrefix = normalizeTag(famNameVal);
+    try {
+      const { data: files, error } = await supabase.storage
+        .from('kinvault-media')
+        .list('', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+      if (error || !Array.isArray(files) || files.length === 0) return '';
+
+      const familyFiles = files.filter((f) => {
+        const fname = (f.name || '').toLowerCase();
+        if (!fname.startsWith('family-')) return false;
+        if (cleanTag && fname.includes(`family-${cleanTag}`)) return true;
+        if (cleanNamePrefix && fname.includes(`family-${cleanNamePrefix}`)) return true;
+        return false;
+      });
+
+      const targetFile = familyFiles[0] || files.find((f) => (f.name || '').toLowerCase().startsWith('family-'));
+      if (!targetFile) return '';
+
+      const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(targetFile.name);
+      return urlData?.publicUrl ? `${urlData.publicUrl}?t=${Date.now()}` : '';
+    } catch {
+      return '';
     }
   };
 
@@ -383,7 +418,7 @@ export default function App() {
     const secretHash = await hashText(famRegSecretKey.trim());
     const newTag = generateFamilyTag(famRegName.trim());
 
-    let familyAvatarUrl = '';
+    let uploadedAvatarUrl = '';
     if (famAvatarFile) {
       try {
         const fileExt = famAvatarFile.name.split('.').pop();
@@ -393,12 +428,12 @@ export default function App() {
           .upload(fileName, famAvatarFile, { cacheControl: '0', upsert: true });
         if (!uploadErr) {
           const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
-          familyAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+          uploadedAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
         } else {
-          familyAvatarUrl = await fileToDataUrl(famAvatarFile);
+          uploadedAvatarUrl = await fileToDataUrl(famAvatarFile);
         }
       } catch {
-        familyAvatarUrl = await fileToDataUrl(famAvatarFile);
+        uploadedAvatarUrl = await fileToDataUrl(famAvatarFile);
       }
     }
 
@@ -414,16 +449,16 @@ export default function App() {
       tag: newTag,
       name: famRegName.trim(),
       secretHash,
-      avatarUrl: familyAvatarUrl,
+      avatarUrl: uploadedAvatarUrl,
       creatorUserId: creatorIdentifier
     };
     const updatedFamilies = [newFamilyEntry, ...registeredFamilies];
     saveFamiliesList(updatedFamilies);
     setSecretKeyInput(famRegSecretKey.trim());
-    persistVaultCredentials(memberIdInput, famRegSecretKey.trim(), famRegName.trim(), newTag);
+    persistVaultCredentials(memberIdInput, famRegSecretKey.trim(), famRegName.trim(), newTag, uploadedAvatarUrl);
 
     setFamilyName(famRegName.trim());
-    setFamilyAvatarUrl(familyAvatarUrl);
+    setFamilyAvatarUrl(uploadedAvatarUrl);
     setActiveFamilyTag(newTag);
     setIsFamilyCreator(true);
     setRegForm((prev) => ({ ...prev, family_tag: newTag }));
@@ -489,7 +524,7 @@ export default function App() {
     await fetchData();
     setActiveFamilyTag(chosenTag);
     setMemberIdInput(generatedCode);
-    persistVaultCredentials(generatedCode, secretKeyInput, cleanName, chosenTag);
+    persistVaultCredentials(generatedCode, secretKeyInput, cleanName, chosenTag, familyAvatarUrl);
     setCongratsData({ name: cleanName, username: cleanUsername, memberCode: generatedCode, familyTag: chosenTag });
     setRegForm({ family_tag: chosenTag, username: '', full_name: '', father_name: '', mother_name: '', birth_date: '' });
     setRegAvatarFile(null);
@@ -513,7 +548,13 @@ export default function App() {
     if (!matchedMember) return setVaultError('Member ID not found! Please register first under Member Registration.');
 
     const memberFamTag = getMemberFamilyTag(matchedMember);
-    const matchedFamObj = registeredFamilies.find((f) => normalizeTag(f.tag) === memberFamTag);
+    const matchedFamObj =
+      registeredFamilies.find((f) => normalizeTag(f.tag) === memberFamTag) ||
+      registeredFamilies.find((f) => normalizeTag(f.name) === normalizeTag(currentUser.family_name)) ||
+      registeredFamilies[0];
+
+    const matchedProfileSaved = savedVaultProfiles.find((p) => p.memberId === cleanedCode);
+
     const enteredHash = await hashText(secretKeyInput.trim());
     const expectedHash = matchedFamObj?.secretHash || currentUser.secret_key_hash || currentUser.security_hint;
 
@@ -527,15 +568,33 @@ export default function App() {
       return setVaultError('Please enter the Family Secret Key!');
     }
 
+    const resolvedFamName = matchedFamObj?.name || currentUser.family_name || 'Our Beloved Family';
+    let resolvedAvatar =
+      matchedFamObj?.avatarUrl ||
+      matchedProfileSaved?.avatarUrl ||
+      (activeFamilyTag === memberFamTag ? familyAvatarUrl : '') ||
+      '';
+
+    if (!resolvedAvatar) {
+      resolvedAvatar = await resolveFamilyAvatarFromStorage(memberFamTag, resolvedFamName);
+    }
+
+    if (resolvedAvatar && matchedFamObj) {
+      const syncedList = registeredFamilies.map((f) =>
+        normalizeTag(f.tag) === normalizeTag(matchedFamObj.tag) ? { ...f, avatarUrl: resolvedAvatar } : f
+      );
+      saveFamiliesList(syncedList);
+    }
+
     const activeAccountId = currentUser.id || currentUser.username;
     const creatorCheck = matchedFamObj?.creatorUserId
       ? matchedFamObj.creatorUserId === activeAccountId
       : true;
 
-    persistVaultCredentials(cleanedCode, secretKeyInput.trim(), matchedMember.full_name, memberFamTag);
+    persistVaultCredentials(cleanedCode, secretKeyInput.trim(), matchedMember.full_name, memberFamTag, resolvedAvatar);
     setActiveFamilyTag(memberFamTag);
-    setFamilyName(matchedFamObj?.name || currentUser.family_name || 'Our Beloved Family');
-    setFamilyAvatarUrl(matchedFamObj?.avatarUrl || '');
+    setFamilyName(resolvedFamName);
+    setFamilyAvatarUrl(resolvedAvatar);
     setIsFamilyCreator(creatorCheck);
     setLoggedInMemberId(matchedMember.id);
     setIsAuthorized(true);
@@ -583,7 +642,7 @@ export default function App() {
       normalizeTag(f.tag) === activeFamilyTag ? { ...f, name: cleanedName, avatarUrl: nextAvatar } : f
     );
     saveFamiliesList(updatedList);
-    persistVaultCredentials(memberIdInput, secretKeyInput, cleanedName, activeFamilyTag);
+    persistVaultCredentials(memberIdInput, secretKeyInput, cleanedName, activeFamilyTag, nextAvatar);
 
     if (currentUser.id) {
       await supabase.from('app_users').update({ family_name: cleanedName }).eq('id', currentUser.id);
@@ -597,7 +656,7 @@ export default function App() {
     const newHash = await hashText(newSecretKey);
     const updatedList = registeredFamilies.map((f) => (normalizeTag(f.tag) === activeFamilyTag ? { ...f, secretHash: newHash } : f));
     saveFamiliesList(updatedList);
-    persistVaultCredentials(memberIdInput, newSecretKey, familyName, activeFamilyTag);
+    persistVaultCredentials(memberIdInput, newSecretKey, familyName, activeFamilyTag, familyAvatarUrl);
     setSecretKeyInput(newSecretKey);
     if (currentUser.id) await supabase.from('app_users').update({ secret_key_hash: newHash, security_hint: newHash }).eq('id', currentUser.id);
     setCurrentUser({ ...currentUser, secret_key_hash: newHash, security_hint: newHash });
