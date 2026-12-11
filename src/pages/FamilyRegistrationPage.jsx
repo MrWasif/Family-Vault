@@ -1,5 +1,4 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
 
 export default function FamilyRegistrationPage({
   famRegName,
@@ -8,8 +7,7 @@ export default function FamilyRegistrationPage({
   setFamRegSecretKey,
   famRegError,
   famRegSuccess,
-  onSubmit,
-  onBack
+  onSubmit
 }) {
   return (
     <div style={{ maxWidth: '540px', margin: '0 auto' }}>
@@ -31,10 +29,13 @@ export default function FamilyRegistrationPage({
           </div>
         )}
 
-        <form onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
+        <form id="family-registration-form" name="family_registration" method="post" action="#" onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
           <div>
-            <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Name *</label>
+            <label htmlFor="fv-fam-name" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Name *</label>
             <input
+              id="fv-fam-name"
+              name="family_name"
+              autoComplete="organization"
               required
               placeholder="e.g., Hazibari"
               value={famRegName}
@@ -44,9 +45,12 @@ export default function FamilyRegistrationPage({
           </div>
 
           <div>
-            <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key (5 characters) *</label>
+            <label htmlFor="fv-fam-secret-key" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key (5 characters) *</label>
             <input
+              id="fv-fam-secret-key"
+              name="family_secret_key"
               type="text"
+              autoComplete="off"
               maxLength={5}
               required
               placeholder="Enter 5-character secret key"
@@ -63,16 +67,6 @@ export default function FamilyRegistrationPage({
             Register Family
           </button>
         </form>
-      </div>
-
-      <div style={{ marginTop: '36px', paddingTop: '20px', borderTop: '1px solid #1e293b' }}>
-        <button
-          type="button"
-          onClick={onBack}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '10px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-        >
-          <ArrowLeft size={15} /> Back
-        </button>
       </div>
     </div>
   );

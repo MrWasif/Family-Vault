@@ -1,22 +1,46 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
 
-export default function EnterFamilyGatePage({
-  secretKeyInput,
-  setSecretKeyInput,
+export default function EnterFamilyPage({
+  savedVaultProfiles,
   memberIdInput,
   setMemberIdInput,
+  secretKeyInput,
+  setSecretKeyInput,
   vaultError,
-  onSubmit,
-  onBack
+  onClearError,
+  onSubmit
 }) {
   return (
     <div style={{ maxWidth: '520px', margin: '0 auto' }}>
       <div style={{ backgroundColor: '#1e293b', border: '1px solid #38bdf8', borderRadius: '16px', padding: '28px' }}>
         <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#38bdf8' }}>Enter Your Family</h2>
         <p style={{ margin: '0 0 18px 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-          Enter your <strong>Family Secret Key</strong> and your <strong>Member ID</strong> to open your family details.
+          Enter your <strong>Member ID</strong> and <strong>Family Secret Key</strong> to open your family details.
         </p>
+
+        {savedVaultProfiles.length > 0 && (
+          <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '10px', padding: '10px 12px', marginBottom: '14px' }}>
+            <div style={{ fontSize: '11.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
+              Saved Member ID &amp; Secret Key (Click to auto-fill):
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {savedVaultProfiles.map((prof) => (
+                <button
+                  key={prof.memberId}
+                  type="button"
+                  onClick={() => {
+                    setMemberIdInput(prof.memberId);
+                    setSecretKeyInput(prof.secretKey);
+                    onClearError();
+                  }}
+                  style={{ backgroundColor: '#1e293b', border: '1px solid #38bdf8', color: '#f8fafc', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                >
+                  {prof.memberId} • {prof.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {vaultError && (
           <div style={{ backgroundColor: '#450a0a', border: '1px solid #ef4444', color: '#fca5a5', padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '14px' }}>
@@ -24,28 +48,34 @@ export default function EnterFamilyGatePage({
           </div>
         )}
 
-        <form onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
+        <form id="enter-family-vault-form" name="enter_family" method="post" action="#" onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
           <div>
-            <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key *</label>
+            <label htmlFor="fv-vault-member-id" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Member ID *</label>
             <input
+              id="fv-vault-member-id"
+              name="member_id"
               type="text"
-              required
-              placeholder="Enter Family Secret Key"
-              value={secretKeyInput}
-              onChange={(e) => setSecretKeyInput(e.target.value)}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '5px' }}
-            />
-          </div>
-
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Member ID *</label>
-            <input
-              type="text"
+              autoComplete="username"
               required
               placeholder="e.g., FV-123456"
               value={memberIdInput}
               onChange={(e) => setMemberIdInput(e.target.value)}
               style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', fontFamily: 'monospace', fontSize: '15px', fontWeight: '700', marginTop: '5px' }}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="fv-vault-secret-key" style={{ fontSize: '13px', fontWeight: '600', color: '#e2e8f0' }}>Family Secret Key *</label>
+            <input
+              id="fv-vault-secret-key"
+              name="secret_key"
+              type="password"
+              autoComplete="current-password"
+              required
+              placeholder="Enter Family Secret Key"
+              value={secretKeyInput}
+              onChange={(e) => setSecretKeyInput(e.target.value)}
+              style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', borderRadius: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#fff', marginTop: '5px' }}
             />
           </div>
 
@@ -56,16 +86,6 @@ export default function EnterFamilyGatePage({
             Open Family Details
           </button>
         </form>
-      </div>
-
-      <div style={{ marginTop: '36px', paddingTop: '20px', borderTop: '1px solid #1e293b' }}>
-        <button
-          type="button"
-          onClick={onBack}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '10px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-        >
-          <ArrowLeft size={15} /> Back
-        </button>
       </div>
     </div>
   );

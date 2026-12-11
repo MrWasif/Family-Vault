@@ -1,40 +1,33 @@
 import React from 'react';
-import { ShieldCheck, Check, Lock, Globe, Camera, Sparkles, Plus, Trash2, Palette, Utensils, Shirt, Save, Image as ImageIcon, ArrowLeft } from 'lucide-react';
-
-const COLOUR_CHOICES = ['Black', 'White', 'Blue', 'Red', 'Green', 'Purple', 'Silver', 'Yellow'];
-const FOOD_CHOICES = ['Kacchi Biryani', 'Hilsha Fish', 'Beef Tehari', 'Polao & Chicken', 'Burger', 'Pizza', 'Pitha', 'Ice Cream'];
-const DRESS_CHOICES = ['Panjabi', 'Saree', 'Shirt & Pant', 'T-Shirt & Jeans', 'Salwar Kameez', 'Suit'];
-
-function toggleChoiceValue(currentStr, choice) {
-  const list = (currentStr || '').split(',').map((s) => s.trim()).filter(Boolean);
-  if (list.includes(choice)) {
-    return list.filter((item) => item !== choice).join(', ');
-  }
-  return [...list, choice].join(', ');
-}
+import { Camera, Check, Plus, Sparkles, Palette, Utensils, Shirt, Image as ImageIcon, Save, ShieldCheck, Trash2, Globe, Lock } from 'lucide-react';
 
 export default function EditProfilePage({
   selectedMember,
   selectedIsGolden,
   editSavedNotice,
+  onSaveOwnProfile,
   memberForm,
   setMemberForm,
   avatarFile,
   setAvatarFile,
   specialDatesList,
   setSpecialDatesList,
+  toggleChoiceValue,
+  colourChoices,
+  foodChoices,
+  dressChoices,
   savingMember,
-  onSaveProfile,
   memberPhotos,
   showAddMemory,
   setShowAddMemory,
+  onUploadMemory,
   memoryForm,
   setMemoryForm,
   setMediaFile,
-  uploading,
-  onUploadMemory,
-  onBack
+  uploading
 }) {
+  if (!selectedMember) return null;
+
   const renderChoiceBox = (label, icon, choices, fieldKey, placeholder) => {
     const currentVal = memberForm[fieldKey] || '';
     const selectedList = currentVal.split(',').map((s) => s.trim()).filter(Boolean);
@@ -44,6 +37,7 @@ export default function EditProfilePage({
         <label style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
           {icon} {label} (Multiple Choice + Box)
         </label>
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
           {choices.map((choice) => {
             const active = selectedList.includes(choice);
@@ -52,22 +46,14 @@ export default function EditProfilePage({
                 key={choice}
                 type="button"
                 onClick={() => setMemberForm({ ...memberForm, [fieldKey]: toggleChoiceValue(currentVal, choice) })}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: '999px',
-                  fontSize: '11.5px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  border: active ? '1px solid #38bdf8' : '1px solid #475569',
-                  backgroundColor: active ? '#0284c7' : '#1e293b',
-                  color: '#ffffff'
-                }}
+                style={{ padding: '5px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '600', cursor: 'pointer', border: active ? '1px solid #38bdf8' : '1px solid #475569', backgroundColor: active ? '#0284c7' : '#1e293b', color: '#ffffff' }}
               >
                 {active ? '✓ ' : '+ '}{choice}
               </button>
             );
           })}
         </div>
+
         <input
           type="text"
           placeholder={placeholder}
@@ -98,7 +84,7 @@ export default function EditProfilePage({
             )}
           </div>
 
-          <form onSubmit={onSaveProfile} style={{ display: 'grid', gap: '16px' }}>
+          <form onSubmit={onSaveOwnProfile} style={{ display: 'grid', gap: '16px' }}>
             {!selectedIsGolden && (
               <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '14px' }}>
                 <div style={{ fontSize: '12.5px', color: '#38bdf8', fontWeight: '700', marginBottom: '8px' }}>
@@ -108,20 +94,7 @@ export default function EditProfilePage({
                   <button
                     type="button"
                     onClick={() => setMemberForm({ ...memberForm, is_public: false })}
-                    style={{
-                      padding: '10px',
-                      borderRadius: '8px',
-                      border: !memberForm.is_public ? '2px solid #fbbf24' : '1px solid #334155',
-                      backgroundColor: !memberForm.is_public ? '#291d06' : '#1e293b',
-                      color: !memberForm.is_public ? '#fde68a' : '#94a3b8',
-                      fontWeight: '700',
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px'
-                    }}
+                    style={{ padding: '10px', borderRadius: '8px', border: !memberForm.is_public ? '2px solid #fbbf24' : '1px solid #334155', backgroundColor: !memberForm.is_public ? '#291d06' : '#1e293b', color: !memberForm.is_public ? '#fde68a' : '#94a3b8', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
                     <Lock size={15} /> Private (Family Only)
                   </button>
@@ -129,20 +102,7 @@ export default function EditProfilePage({
                   <button
                     type="button"
                     onClick={() => setMemberForm({ ...memberForm, is_public: true })}
-                    style={{
-                      padding: '10px',
-                      borderRadius: '8px',
-                      border: memberForm.is_public ? '2px solid #10b981' : '1px solid #334155',
-                      backgroundColor: memberForm.is_public ? '#064e3b' : '#1e293b',
-                      color: memberForm.is_public ? '#6ee7b7' : '#94a3b8',
-                      fontWeight: '700',
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px'
-                    }}
+                    style={{ padding: '10px', borderRadius: '8px', border: memberForm.is_public ? '2px solid #10b981' : '1px solid #334155', backgroundColor: memberForm.is_public ? '#064e3b' : '#1e293b', color: memberForm.is_public ? '#6ee7b7' : '#94a3b8', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
                     <Globe size={15} /> Public (Everyone)
                   </button>
@@ -156,7 +116,9 @@ export default function EditProfilePage({
               ) : memberForm.avatar_url ? (
                 <img src={memberForm.avatar_url} alt="Avatar" style={{ width: '60px', height: '60px', borderRadius: '50%', objectFit: 'cover' }} />
               ) : (
-                <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Camera size={24} color="#64748b" /></div>
+                <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Camera size={24} color="#64748b" />
+                </div>
               )}
               <div>
                 <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '4px' }}>Update Profile Picture:</div>
@@ -189,7 +151,7 @@ export default function EditProfilePage({
             <div style={{ backgroundColor: '#0f172a', border: '1px solid #38bdf8', borderRadius: '12px', padding: '16px', display: 'grid', gap: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <label style={{ fontSize: '13.5px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Sparkles size={16} /> Special Dates & Descriptions
+                  <Sparkles size={16} /> Special Dates &amp; Descriptions
                 </label>
                 <button
                   type="button"
@@ -240,9 +202,9 @@ export default function EditProfilePage({
               ))}
             </div>
 
-            {renderChoiceBox('Favourite Colour', <Palette size={14} />, COLOUR_CHOICES, 'favourite_colour', 'Selected or type favourite colour(s)...')}
-            {renderChoiceBox('Favourite Food', <Utensils size={14} />, FOOD_CHOICES, 'favourite_food', 'Selected or type favourite food(s)...')}
-            {renderChoiceBox('Favourite Dress', <Shirt size={14} />, DRESS_CHOICES, 'favourite_dress', 'Selected or type favourite dress(es)...')}
+            {renderChoiceBox('Favourite Colour', <Palette size={14} />, colourChoices, 'favourite_colour', 'Selected or type favourite colour(s)...')}
+            {renderChoiceBox('Favourite Food', <Utensils size={14} />, foodChoices, 'favourite_food', 'Selected or type favourite food(s)...')}
+            {renderChoiceBox('Favourite Dress', <Shirt size={14} />, dressChoices, 'favourite_dress', 'Selected or type favourite dress(es)...')}
 
             <button disabled={savingMember} type="submit" style={{ backgroundColor: '#10b981', color: '#064e3b', border: 'none', padding: '13px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
               <Save size={18} /> {savingMember ? 'Saving...' : 'Save'}
@@ -281,16 +243,6 @@ export default function EditProfilePage({
             </div>
           )}
         </div>
-      </div>
-
-      <div style={{ marginTop: '36px', paddingTop: '20px', borderTop: '1px solid #1e293b' }}>
-        <button
-          type="button"
-          onClick={onBack}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '10px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-        >
-          <ArrowLeft size={15} /> Back
-        </button>
       </div>
     </div>
   );

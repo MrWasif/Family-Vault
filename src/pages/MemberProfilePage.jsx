@@ -1,18 +1,19 @@
 import React from 'react';
-import { User, Edit3, Image as ImageIcon, Sparkles, FileText, Palette, Utensils, Shirt, ArrowLeft } from 'lucide-react';
+import { User, Edit3, Sparkles, Palette, Utensils, Shirt, FileText, Image as ImageIcon } from 'lucide-react';
 
 export default function MemberProfilePage({
   selectedMember,
   selectedIsGolden,
   isAuthorized,
-  canEdit,
-  onEdit,
+  canEditMember,
+  onEditMember,
   showPicturesPanel,
   setShowPicturesPanel,
   memberPhotos,
-  selectedMemberDates,
-  onBack
+  selectedMemberDates
 }) {
+  if (!selectedMember) return null;
+
   return (
     <div>
       <div style={{
@@ -27,29 +28,19 @@ export default function MemberProfilePage({
             {selectedMember.avatar_url ? (
               <img src={selectedMember.avatar_url} alt={selectedMember.full_name} style={{ width: '84px', height: '84px', borderRadius: '50%', objectFit: 'cover', border: selectedIsGolden ? '3px solid #fbbf24' : '3px solid #38bdf8' }} />
             ) : (
-              <div style={{ width: '84px', height: '84px', borderRadius: '50%', backgroundColor: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><User size={36} color="#64748b" /></div>
+              <div style={{ width: '84px', height: '84px', borderRadius: '50%', backgroundColor: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <User size={36} color="#64748b" />
+              </div>
             )}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                 <h2 style={{ margin: 0, fontSize: '24px', color: selectedIsGolden ? '#fde68a' : '#f8fafc' }}>{selectedMember.full_name}</h2>
-                {isAuthorized && canEdit && (
+                {isAuthorized && canEditMember(selectedMember) && (
                   <button
                     type="button"
-                    onClick={onEdit}
+                    onClick={() => onEditMember(selectedMember)}
                     title="Edit Profile"
-                    style={{
-                      backgroundColor: selectedIsGolden ? '#fbbf24' : '#10b981',
-                      color: selectedIsGolden ? '#291d06' : '#064e3b',
-                      border: 'none',
-                      padding: '6px 9px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      fontWeight: '700',
-                      fontSize: '12px'
-                    }}
+                    style={{ backgroundColor: selectedIsGolden ? '#fbbf24' : '#10b981', color: selectedIsGolden ? '#291d06' : '#064e3b', border: 'none', padding: '6px 9px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: '700', fontSize: '12px' }}
                   >
                     <Edit3 size={14} /> Edit
                   </button>
@@ -75,7 +66,7 @@ export default function MemberProfilePage({
 
       <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '16px', padding: '24px', marginBottom: '24px', display: 'grid', gap: '16px' }}>
         <h3 style={{ margin: 0, fontSize: '18px', color: '#38bdf8' }}>
-          Special Dates & Favourites of {selectedMember.full_name}
+          Special Dates &amp; Favourites of {selectedMember.full_name}
         </h3>
 
         <div style={{ display: 'grid', gap: '12px' }}>
@@ -151,16 +142,6 @@ export default function MemberProfilePage({
           )}
         </div>
       )}
-
-      <div style={{ marginTop: '36px', paddingTop: '20px', borderTop: '1px solid #1e293b' }}>
-        <button
-          type="button"
-          onClick={onBack}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '10px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-        >
-          <ArrowLeft size={15} /> Back
-        </button>
-      </div>
     </div>
   );
 }
