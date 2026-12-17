@@ -4,6 +4,20 @@
 
 ---
 
+### 🌐 Live Demo
+👉 **[Test SHIRU Live](https://familyvault-psi.vercel.app)**
+
+---
+
+### 🧪 How to Test (Demo Note)
+This project is currently in its **feature testing & demo phase**. Real phone number or email verification has not been integrated yet—that is planned for a future public release.
+
+To test the app:
+- You can use **any dummy email/phone number** and follow the on-screen instructions to sign up and log in.
+- Feel free to explore all features, including the interactive ambient lamp cord, authentication flows, and family management dashboard.
+
+---
+
 ## ✨ Key Features
 
 - **Interactive Ambient Lamp Theming**
@@ -21,11 +35,6 @@
   - Role-based admin approvals for new family members and member removal controls.
   - User profile editing and account management.
 
-- **Modern Responsive Architecture**
-  - Built with **React** and **Vite** for fast performance and smooth state transitions.
-  - Clean, modular component structure (`AuthScreen`, `LoginPage`, `ThemeContext`).
-  - Backed by **Supabase** for reliable database management and seamless deployment.
-
 ---
 
 ## 🛠️ Tech Stack
@@ -42,5 +51,5 @@
 
 1. **Clone the repository**
    ```bash
-   git clone [https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git](https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git)
-   cd YOUR_REPO_NAME
+   git clone [https://github.com/MrWasif/Family-Vault.git](https://github.com/MrWasif/Family-Vault.git)
+   cd Family-Vault
