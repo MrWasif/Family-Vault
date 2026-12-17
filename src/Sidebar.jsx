@@ -30,7 +30,7 @@ export default function Sidebar({
   ];
 
   const infoItems = [
-    { id: 'about', label: 'About Family Vault', icon: Info },
+    { id: 'about', label: 'About SHIRU', icon: Info },
     { id: 'concern', label: 'Family Concern', icon: HeartHandshake }
   ];
 
@@ -55,7 +55,7 @@ export default function Sidebar({
       <div>
         <div style={{ padding: '0 8px 18px 8px', borderBottom: '1px solid #2b2b34', marginBottom: '16px' }}>
           <div style={{ fontSize: '18px', fontWeight: '800', color: '#ffffff', letterSpacing: '0.8px' }}>
-            FAMILY VAULT
+            SHIRU
           </div>
           <div style={{ fontSize: '11.5px', color: '#a1a1aa', marginTop: '4px' }}>
             Keep your family in your heart

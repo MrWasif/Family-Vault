@@ -1,5 +1,19 @@
-import React, { useRef, useState } from 'react';
-import { Camera, Copy, Check, Mail, UserPlus, AlertCircle, KeyRound } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { supabase } from '../supabaseClient';
+import { useTheme } from '../context/ThemeContext';
+import {
+  UserPlus,
+  KeyRound,
+  Camera,
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Copy,
+  Check,
+  Eye,
+  EyeOff,
+  MailCheck
+} from 'lucide-react';
 
 export default function MemberRegistrationPage({
   congratsData,
@@ -8,93 +22,178 @@ export default function MemberRegistrationPage({
   onResetCongrats,
   regError,
   onSubmit,
-  registeredFamilies,
   regForm,
   setRegForm,
-  activeFamilyTag,
   regAvatarFile,
   setRegAvatarFile,
-  registering
+  registering,
+  onBackFamilyReg,
+  onNextEnterFamily,
+  currentUser
 }) {
-  const fileInputRef = useRef(null);
-  const [gmailSavedMsg, setGmailSavedMsg] = useState(false);
+  const { currentHue, currentAlpha } = useTheme();
+  const [focusedField, setFocusedField] = useState(null);
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [deliveryNotice, setDeliveryNotice] = useState('');
+  const notifiedMemberCodeRef = useRef(null);
 
-  const handlePhotoSelect = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setRegAvatarFile?.(file);
-    }
-  };
+  const lampAccentColor = `hsl(${currentHue} calc(35% + ${currentAlpha} * 65%) calc(52% + ${currentAlpha} * 22%))`;
+  const lampSoftBorder = `hsl(${currentHue} calc(35% + ${currentAlpha} * 65%) calc(50% + ${currentAlpha} * 20%) / calc(0.6 + ${currentAlpha} * 0.4))`;
+  const lampGlowShadow = `0 0 16px hsl(${currentHue} calc(40% + ${currentAlpha} * 60%) 58% / calc(0.32 + ${currentAlpha} * 0.45))`;
 
-  const buildGmailSaveText = (data) => {
-    return [
-      'Family Vault - Confidential Member ID Details',
-      `Family Name: ${data.familyName || 'Family Vault'}`,
-      `Name: ${data.name}${data.username ? ` (@${data.username})` : ''}`,
-      `Member ID: ${data.memberCode}`,
-      data.secretKey ? `Family Secret Key: ${data.secretKey}` : null
-    ]
-      .filter(Boolean)
-      .join('\n');
-  };
+  // Member ID তৈরি হওয়ার সাথে সাথে ইমেইল ও ফোনে পাঠানোর লজিক (আপাতত টেস্ট মোডে রাখা)
+  useEffect(() => {
+    const memberCode = congratsData?.memberCode;
+    if (!memberCode || notifiedMemberCodeRef.current === memberCode) return;
 
-  const handleSaveToGmail = async (data) => {
-    const textBody = buildGmailSaveText(data);
-    try {
-      await navigator.clipboard.writeText(textBody);
-      setCopied?.(true);
-    } catch {
-      // ignore clipboard restriction
-    }
+    notifiedMemberCodeRef.current = memberCode;
 
-    const subject = encodeURIComponent(`Family Vault Member ID: ${data.memberCode}`);
-    const body = encodeURIComponent(textBody);
-    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${subject}&body=${body}`;
-    window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-    setGmailSavedMsg(true);
-  };
+    const dispatchMemberId = async () => {
+      const targetEmail = currentUser?.decryptedProfile?.email || currentUser?.email || '';
+      const targetPhone = currentUser?.decryptedProfile?.phone || currentUser?.phone_number || '';
 
-  if (congratsData) {
-    return (
-      <div style={{ maxWidth: '640px', margin: '0 auto' }}>
+      try {
+        // ✅ পরে যখন Resend / SMS API যুক্ত করবেন, তখন নিচের কোডটুকু আনকমেন্ট করবেন:
+        /*
+        const { error: fnError } = await supabase.functions.invoke('send-member-id', {
+          body: {
+            memberId: memberCode,
+            fullName: congratsData?.name || '',
+            email: targetEmail,
+            phone: targetPhone
+          }
+        });
+        if (!fnError) {
+          setDeliveryNotice('Your Member ID has been sent to your registered email and phone number.');
+          return;
+        }
+        */
+
+        // টেস্ট মোড: কোনো API ছাড়াই কাজ করবে
+        console.log('TEST MODE - Auto-send Member ID:', {
+          memberId: memberCode,
+          fullName: congratsData?.name || '',
+          email: targetEmail,
+          phone: targetPhone
+        });
+
+        setDeliveryNotice(
+          'Test mode: Member ID delivery is ready. Once Email/SMS API is connected, it will be sent automatically to your account email and phone.'
+        );
+      } catch (err) {
+        console.warn('Member ID notification skipped:', err);
+      }
+    };
+
+    dispatchMemberId();
+  }, [congratsData, currentUser]);
+
+  return (
+    <div style={{ maxWidth: '640px', margin: '0 auto 56px auto' }}>
+      <style>{`
+        .shiru-mem-reg-card {
+          background-color: #141519 !important;
+          border: 1.5px solid var(--accent, ${lampAccentColor}) !important;
+          border-radius: 18px !important;
+          padding: 28px 28px 30px !important;
+          box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), ${lampGlowShadow} !important;
+          color: #ffffff !important;
+          transition: border-color 0.45s ease, box-shadow 0.45s ease !important;
+        }
+        .shiru-mem-reg-input {
+          background-color: #0d0e12 !important;
+          border: 1.5px solid var(--accent, ${lampSoftBorder}) !important;
+          color: #ffffff !important;
+          outline: none !important;
+          transition: border-color 0.35s ease, box-shadow 0.35s ease !important;
+        }
+        .shiru-mem-reg-input:focus {
+          border-color: var(--accent, ${lampAccentColor}) !important;
+          box-shadow: ${lampGlowShadow} !important;
+        }
+        .shiru-mem-reg-btn {
+          background: linear-gradient(180deg, #272a32 0%, #16181d 100%) !important;
+          border: 1.5px solid var(--accent, ${lampAccentColor}) !important;
+          box-shadow: ${lampGlowShadow} !important;
+          color: #ffffff !important;
+          transition: border-color 0.45s ease, box-shadow 0.45s ease !important;
+        }
+        .shiru-mem-nav-btn {
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          gap: 8px !important;
+          padding: 11px 20px !important;
+          border-radius: 11px !important;
+          background: linear-gradient(180deg, #1d2027 0%, #111318 100%) !important;
+          border: 1.5px solid var(--accent, ${lampAccentColor}) !important;
+          box-shadow: ${lampGlowShadow} !important;
+          color: #ffffff !important;
+          font-size: 14px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+          transition: transform 0.15s ease, border-color 0.45s ease, box-shadow 0.45s ease !important;
+        }
+        .shiru-mem-nav-btn:hover {
+          transform: translateY(-1px) !important;
+        }
+        .shiru-mem-key-eye-btn {
+          position: absolute !important;
+          right: 12px !important;
+          top: 50% !important;
+          transform: translateY(-50%) !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          width: 32px !important;
+          height: 32px !important;
+          border-radius: 8px !important;
+          background: transparent !important;
+          border: none !important;
+          outline: none !important;
+          box-shadow: none !important;
+          color: #d4d4d8 !important;
+          cursor: pointer !important;
+          padding: 0 !important;
+        }
+        .shiru-mem-key-eye-btn:hover {
+          color: #ffffff !important;
+        }
+      `}</style>
+
+      {congratsData ? (
         <div
+          className="shiru-mem-reg-card"
           style={{
-            background: 'linear-gradient(145deg, #064e3b 0%, #0f172a 100%)',
-            border: '2px solid #10b981',
-            borderRadius: '18px',
-            padding: '28px',
-            display: 'grid',
-            gap: '16px'
+            borderColor: lampAccentColor,
+            boxShadow: `0 18px 45px rgba(0, 0, 0, 0.65), ${lampGlowShadow}`
           }}
         >
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: '700', color: '#34d399', marginBottom: '4px' }}>
-              REGISTRATION SUCCESSFUL
-            </div>
-            <h2 style={{ margin: 0, fontSize: '23px', color: '#ffffff' }}>
-              Welcome, {congratsData.name}!
-            </h2>
-            <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#cbd5e1' }}>
-              Save your personal Member ID to enter <strong>{congratsData.familyName}</strong> anytime.
-            </p>
-          </div>
+          <h2 style={{ margin: '0 0 8px 0', fontSize: '24px', fontWeight: 800, color: '#ffffff' }}>
+            Registration Complete!
+          </h2>
+          <p style={{ margin: '0 0 18px 0', fontSize: '14px', color: '#d4d4d8' }}>
+            Welcome, <strong>{congratsData.name}</strong>! You have joined <strong>{congratsData.familyName}</strong>. Save your Member ID to enter the family vault.
+          </p>
 
           <div
             style={{
-              backgroundColor: '#020617',
-              border: '1px solid #10b981',
-              borderRadius: '12px',
-              padding: '16px',
               display: 'flex',
-              justifyContent: 'space-between',
               alignItems: 'center',
+              justifyContent: 'space-between',
               gap: '12px',
-              flexWrap: 'wrap'
+              backgroundColor: '#0d0e12',
+              border: `1.5px solid ${lampAccentColor}`,
+              borderRadius: '12px',
+              padding: '14px 16px',
+              marginBottom: '14px'
             }}
           >
             <div>
-              <div style={{ fontSize: '11.5px', color: '#94a3b8' }}>Your Unique Member ID</div>
-              <div style={{ fontSize: '22px', fontWeight: '800', color: '#34d399', letterSpacing: '1px' }}>
+              <div style={{ fontSize: '11.5px', color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Your Member ID
+              </div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: lampAccentColor, marginTop: '2px' }}>
                 {congratsData.memberCode}
               </div>
             </div>
@@ -103,368 +202,412 @@ export default function MemberRegistrationPage({
               type="button"
               onClick={() => {
                 navigator.clipboard?.writeText(congratsData.memberCode);
-                setCopied?.(true);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
               }}
+              className="shiru-mem-nav-btn"
+              style={{ padding: '9px 14px', fontSize: '13px' }}
+            >
+              {copied ? <Check size={15} color={lampAccentColor} /> : <Copy size={15} color={lampAccentColor} />}
+              <span>{copied ? 'Copied' : 'Copy ID'}</span>
+            </button>
+          </div>
+
+          {deliveryNotice && (
+            <div
               style={{
-                backgroundColor: '#1e293b',
-                border: '1px solid #34d399',
-                color: '#34d399',
-                padding: '8px 14px',
-                borderRadius: '8px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px',
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                border: `1px solid ${lampSoftBorder}`,
+                color: '#d4d4d8',
+                padding: '10px 12px',
+                borderRadius: '10px',
                 fontSize: '12.5px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px'
+                marginBottom: '18px'
               }}
             >
-              {copied ? <Check size={15} /> : <Copy size={15} />}
-              {copied ? 'Copied' : 'Copy ID'}
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => handleSaveToGmail(congratsData)}
-              style={{
-                backgroundColor: '#ea4335',
-                color: '#ffffff',
-                border: 'none',
-                padding: '11px 16px',
-                borderRadius: '10px',
-                fontSize: '13.5px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '7px'
-              }}
-            >
-              <Mail size={16} /> Save to Gmail
-            </button>
-
-            <button
-              type="button"
-              onClick={onResetCongrats}
-              style={{
-                backgroundColor: '#10b981',
-                color: '#064e3b',
-                border: 'none',
-                padding: '11px 18px',
-                borderRadius: '10px',
-                fontSize: '13.5px',
-                fontWeight: '800',
-                cursor: 'pointer'
-              }}
-            >
-              Continue to Enter Family
-            </button>
-          </div>
-
-          {gmailSavedMsg && (
-            <div style={{ fontSize: '12.5px', color: '#a7f3d0', fontWeight: '600' }}>
-              Member ID details copied and Gmail compose opened so you can save it in your Gmail.
+              <MailCheck size={16} color={lampAccentColor} style={{ flexShrink: 0, marginTop: '1px' }} />
+              <span>{deliveryNotice}</span>
             </div>
           )}
-        </div>
-      </div>
-    );
-  }
 
-  return (
-    <div style={{ maxWidth: '680px', margin: '0 auto' }}>
-      <div
-        style={{
-          backgroundColor: '#1e293b',
-          border: '1px solid #334155',
-          borderRadius: '16px',
-          padding: '28px'
-        }}
-      >
-        <div style={{ marginBottom: '20px' }}>
-          <div style={{ fontSize: '12px', color: '#38bdf8', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-            <UserPlus size={15} /> Confidential Member Setup
-          </div>
-          <h2 style={{ margin: 0, fontSize: '22px', color: '#f8fafc' }}>Member Registration</h2>
-          <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#94a3b8' }}>
-            Select your family and enter its unique 5-character Secret Key to generate your Member ID.
-          </p>
-        </div>
-
-        {regError && (
-          <div
+          <button
+            type="button"
+            onClick={onResetCongrats}
+            className="shiru-mem-reg-btn"
             style={{
-              backgroundColor: '#450a0a',
-              border: '1px solid #f87171',
-              color: '#fecaca',
-              padding: '12px 14px',
-              borderRadius: '10px',
-              fontSize: '13px',
-              fontWeight: '600',
-              marginBottom: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
+              width: '100%',
+              padding: '13px 16px',
+              borderRadius: '11px',
+              fontSize: '15px',
+              fontWeight: 800,
+              cursor: 'pointer'
             }}
           >
-            <AlertCircle size={17} /> {regError}
-          </div>
-        )}
+            Continue to Enter Family
+          </button>
+        </div>
+      ) : (
+        <div
+          className="shiru-mem-reg-card"
+          style={{
+            borderColor: lampAccentColor,
+            boxShadow: `0 18px 45px rgba(0, 0, 0, 0.65), ${lampGlowShadow}`
+          }}
+        >
+          <h2
+            style={{
+              margin: '0 0 6px 0',
+              fontSize: '24px',
+              fontWeight: 800,
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px'
+            }}
+          >
+            <UserPlus size={23} color={lampAccentColor} />
+            <span>Member Registration</span>
+          </h2>
+          <p style={{ margin: '0 0 22px 0', fontSize: '13.5px', color: '#a1a1aa' }}>
+            Enter the Family Secret Key shared by your family admin and fill in your profile details.
+          </p>
 
-        <form onSubmit={onSubmit} style={{ display: 'grid', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
-                Select Family:
-              </label>
-              <select
-                required
-                value={regForm.family_tag || activeFamilyTag || registeredFamilies?.[0]?.tag || ''}
-                onChange={(e) => setRegForm({ ...regForm, family_tag: e.target.value })}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #334155',
-                  color: '#ffffff',
-                  fontSize: '14px'
-                }}
-              >
-                {(registeredFamilies || []).map((fam) => (
-                  <option key={fam.tag} value={fam.tag}>
-                    {fam.name}
-                  </option>
-                ))}
-              </select>
+          {regError && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                border: '1px solid rgba(239, 68, 68, 0.45)',
+                color: '#fecaca',
+                padding: '11px 14px',
+                borderRadius: '10px',
+                fontSize: '13px',
+                marginBottom: '16px'
+              }}
+            >
+              <AlertCircle size={16} style={{ flexShrink: 0 }} />
+              <span>{regError}</span>
             </div>
+          )}
 
+          <form onSubmit={onSubmit} style={{ display: 'grid', gap: '16px' }}>
+            {/* Family Secret Key with View / Hide Icon */}
             <div>
               <label
                 style={{
-                  fontSize: '12.5px',
-                  color: '#cbd5e1',
-                  fontWeight: '600',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '5px',
-                  marginBottom: '6px'
+                  gap: '6px',
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  color: '#ffffff',
+                  marginBottom: '7px'
                 }}
               >
-                <KeyRound size={13} color="#fbbf24" /> Family Secret Key (5 chars):
+                <KeyRound size={15} color={lampAccentColor} />
+                <span>Family Secret Key:</span>
+                <span style={{ color: '#f87171' }}>*</span>
               </label>
-              <input
-                type="password"
-                required
-                maxLength={5}
-                autoComplete="new-password"
-                placeholder="Enter family secret key"
-                value={regForm.family_secret_key || ''}
-                onChange={(e) => setRegForm({ ...regForm, family_secret_key: e.target.value })}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #fbbf24',
-                  color: '#ffffff'
-                }}
-              />
-            </div>
-          </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showSecretKey ? 'text' : 'password'}
+                  required
+                  maxLength={10}
+                  autoComplete="off"
+                  className="shiru-mem-reg-input"
+                  placeholder="Enter 10-character family secret key"
+                  value={regForm.family_secret_key}
+                  onFocus={() => setFocusedField('secret_key')}
+                  onBlur={() => setFocusedField(null)}
+                  onChange={(e) => setRegForm({ ...regForm, family_secret_key: e.target.value })}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '12px 44px 12px 14px',
+                    borderRadius: '10px',
+                    borderColor: focusedField === 'secret_key' ? lampAccentColor : lampSoftBorder,
+                    boxShadow: focusedField === 'secret_key' ? lampGlowShadow : 'none',
+                    fontSize: '14px'
+                  }}
+                />
+                <button
+                  type="button"
+                  className="shiru-mem-key-eye-btn"
+                  onClick={() => setShowSecretKey((prev) => !prev)}
+                  aria-label={showSecretKey ? 'Hide secret key' : 'Show secret key'}
+                  title={showSecretKey ? 'Hide Secret Key' : 'View Secret Key'}
+                >
+                  {showSecretKey ? (
+                    <EyeOff size={18} color={lampAccentColor} />
+                  ) : (
+                    <Eye size={18} color={lampAccentColor} />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Profile Photo */}
             <div>
-              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
-                Full Name:
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  color: '#ffffff',
+                  marginBottom: '8px'
+                }}
+              >
+                <Camera size={15} color={lampAccentColor} />
+                <span>Profile Photo:</span>
+              </label>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '14px',
+                  backgroundColor: '#0d0e12',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  border: `1.5px solid ${lampSoftBorder}`
+                }}
+              >
+                {regAvatarFile ? (
+                  <img
+                    src={URL.createObjectURL(regAvatarFile)}
+                    alt="Avatar Preview"
+                    style={{
+                      width: '54px',
+                      height: '54px',
+                      borderRadius: '50%',
+                      objectFit: 'cover',
+                      border: `2px solid ${lampAccentColor}`,
+                      flexShrink: 0
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: '54px',
+                      height: '54px',
+                      borderRadius: '50%',
+                      backgroundColor: '#1e2028',
+                      border: `1px solid ${lampSoftBorder}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    <Camera size={20} color={lampAccentColor} />
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setRegAvatarFile(e.target.files?.[0] || null)}
+                  style={{ fontSize: '13px', color: '#e4e4e7', width: '100%' }}
+                />
+              </div>
+            </div>
+
+            {/* Full Name */}
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  color: '#ffffff',
+                  marginBottom: '7px'
+                }}
+              >
+                Full Name: <span style={{ color: '#f87171' }}>*</span>
               </label>
               <input
                 type="text"
                 required
-                placeholder="e.g., Wasif Mahmud"
+                className="shiru-mem-reg-input"
+                placeholder="Enter your full name"
                 value={regForm.full_name}
+                onFocus={() => setFocusedField('full_name')}
+                onBlur={() => setFocusedField(null)}
                 onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
-                  padding: '10px 12px',
+                  padding: '12px 14px',
                   borderRadius: '10px',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #334155',
-                  color: '#ffffff'
+                  borderColor: focusedField === 'full_name' ? lampAccentColor : lampSoftBorder,
+                  boxShadow: focusedField === 'full_name' ? lampGlowShadow : 'none',
+                  fontSize: '14px'
                 }}
               />
             </div>
 
+            {/* Father & Mother Name */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: '13.5px',
+                    fontWeight: 700,
+                    color: '#ffffff',
+                    marginBottom: '7px'
+                  }}
+                >
+                  Father&apos;s Name:
+                </label>
+                <input
+                  type="text"
+                  className="shiru-mem-reg-input"
+                  placeholder="Father's name"
+                  value={regForm.father_name}
+                  onFocus={() => setFocusedField('father_name')}
+                  onBlur={() => setFocusedField(null)}
+                  onChange={(e) => setRegForm({ ...regForm, father_name: e.target.value })}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    borderColor: focusedField === 'father_name' ? lampAccentColor : lampSoftBorder,
+                    boxShadow: focusedField === 'father_name' ? lampGlowShadow : 'none',
+                    fontSize: '14px'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: '13.5px',
+                    fontWeight: 700,
+                    color: '#ffffff',
+                    marginBottom: '7px'
+                  }}
+                >
+                  Mother&apos;s Name:
+                </label>
+                <input
+                  type="text"
+                  className="shiru-mem-reg-input"
+                  placeholder="Mother's name"
+                  value={regForm.mother_name}
+                  onFocus={() => setFocusedField('mother_name')}
+                  onBlur={() => setFocusedField(null)}
+                  onChange={(e) => setRegForm({ ...regForm, mother_name: e.target.value })}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    borderColor: focusedField === 'mother_name' ? lampAccentColor : lampSoftBorder,
+                    boxShadow: focusedField === 'mother_name' ? lampGlowShadow : 'none',
+                    fontSize: '14px'
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Birth Date */}
             <div>
-              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
-                Username (Optional):
-              </label>
-              <input
-                type="text"
-                placeholder="e.g., wasif"
-                value={regForm.username}
-                onChange={(e) => setRegForm({ ...regForm, username: e.target.value })}
+              <label
                 style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #334155',
-                  color: '#ffffff'
-                }}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
-                Father&apos;s Name:
-              </label>
-              <input
-                type="text"
-                placeholder="Father's Name"
-                value={regForm.father_name}
-                onChange={(e) => setRegForm({ ...regForm, father_name: e.target.value })}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #334155',
-                  color: '#ffffff'
-                }}
-              />
-            </div>
-
-            <div>
-              <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
-                Mother&apos;s Name:
-              </label>
-              <input
-                type="text"
-                placeholder="Mother's Name"
-                value={regForm.mother_name}
-                onChange={(e) => setRegForm({ ...regForm, mother_name: e.target.value })}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #334155',
-                  color: '#ffffff'
-                }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ fontSize: '12.5px', color: '#cbd5e1', fontWeight: '600', display: 'block', marginBottom: '6px' }}>
-              Date of Birth:
-            </label>
-            <input
-              type="date"
-              value={regForm.birth_date}
-              onChange={(e) => setRegForm({ ...regForm, birth_date: e.target.value })}
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: '10px 12px',
-                borderRadius: '10px',
-                backgroundColor: '#0f172a',
-                border: '1px solid #334155',
-                color: '#ffffff'
-              }}
-            />
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              backgroundColor: '#0f172a',
-              padding: '12px',
-              borderRadius: '10px',
-              border: '1px solid #334155',
-              flexWrap: 'wrap'
-            }}
-          >
-            {regAvatarFile ? (
-              <img
-                src={URL.createObjectURL(regAvatarFile)}
-                alt="Preview"
-                style={{ width: '52px', height: '52px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #38bdf8' }}
-              />
-            ) : (
-              <div
-                style={{
-                  width: '52px',
-                  height: '52px',
-                  borderRadius: '50%',
-                  backgroundColor: '#1e293b',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
+                  display: 'block',
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  color: '#ffffff',
+                  marginBottom: '7px'
                 }}
               >
-                <Camera size={20} color="#94a3b8" />
-              </div>
-            )}
+                Birth Date:
+              </label>
+              <input
+                type="date"
+                className="shiru-mem-reg-input"
+                value={regForm.birth_date}
+                onFocus={() => setFocusedField('birth_date')}
+                onBlur={() => setFocusedField(null)}
+                onChange={(e) => setRegForm({ ...regForm, birth_date: e.target.value })}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  borderColor: focusedField === 'birth_date' ? lampAccentColor : lampSoftBorder,
+                  boxShadow: focusedField === 'birth_date' ? lampGlowShadow : 'none',
+                  fontSize: '14px'
+                }}
+              />
+            </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoSelect}
-              style={{ display: 'none' }}
-            />
             <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
+              type="submit"
+              disabled={registering}
+              className="shiru-mem-reg-btn"
               style={{
-                backgroundColor: '#1e293b',
-                border: '1px solid #38bdf8',
-                color: '#38bdf8',
-                padding: '7px 14px',
-                borderRadius: '8px',
-                fontSize: '12.5px',
-                fontWeight: '700',
+                marginTop: '6px',
+                width: '100%',
+                padding: '13px 16px',
+                borderRadius: '11px',
+                borderColor: lampAccentColor,
+                boxShadow: lampGlowShadow,
+                fontSize: '15px',
+                fontWeight: 800,
                 cursor: 'pointer'
               }}
             >
-              Choose Profile Photo
+              {registering ? 'Registering...' : 'Register as Member'}
             </button>
-            <span style={{ fontSize: '12px', color: regAvatarFile ? '#34d399' : '#94a3b8' }}>
-              {regAvatarFile ? regAvatarFile.name : 'Optional photo'}
-            </span>
-          </div>
+          </form>
+        </div>
+      )}
 
-          <button
-            type="submit"
-            disabled={registering}
-            style={{
-              backgroundColor: '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              padding: '12px 18px',
-              borderRadius: '10px',
-              fontSize: '14.5px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              marginTop: '4px'
-            }}
-          >
-            {registering ? 'Registering...' : 'Register Member & Get ID'}
-          </button>
-        </form>
+      {/* Bottom Left Back & Bottom Right Next Buttons */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          marginTop: '16px'
+        }}
+      >
+        <button
+          type="button"
+          onClick={onBackFamilyReg}
+          className="shiru-mem-nav-btn"
+          style={{
+            borderColor: lampAccentColor,
+            boxShadow: lampGlowShadow
+          }}
+        >
+          <ArrowLeft size={16} color={lampAccentColor} />
+          <span>Back</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onNextEnterFamily}
+          className="shiru-mem-nav-btn"
+          style={{
+            borderColor: lampAccentColor,
+            boxShadow: lampGlowShadow
+          }}
+        >
+          <span>Next</span>
+          <ArrowRight size={16} color={lampAccentColor} />
+        </button>
       </div>
     </div>
   );

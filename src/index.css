@@ -25,6 +25,105 @@ body,
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Keep Top-Left Trigger & SHIRU Brand Text Completely Background-Free */
+.shiru-top-trigger,
+.shiru-top-brand {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.shiru-top-brand {
+  color: var(--fv-white) !important;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Top-Right Search Icon (No Text/Box/Outline) + Profile Picture with Lamp-Color Outline */
+.shiru-top-right-bar {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  height: 38px;
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.shiru-search-icon-btn,
+.shiru-search-icon-btn:hover,
+.shiru-search-icon-btn:focus {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.shiru-top-search-input,
+.shiru-top-search-input:focus {
+  width: 145px;
+  max-width: 35vw;
+  padding: 4px 2px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--fv-white) !important;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.shiru-top-search-input::placeholder {
+  color: #b4b4be !important;
+  opacity: 1 !important;
+}
+
+.shiru-top-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--accent, var(--fv-white)) !important;
+  box-shadow: 0 0 12px var(--accent, rgba(255, 255, 255, 0.35)) !important;
+  flex-shrink: 0;
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.shiru-top-avatar-fallback {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fv-white) !important;
+  background: #141519 !important;
+  border: 2px solid var(--accent, var(--fv-white)) !important;
+  box-shadow: 0 0 12px var(--accent, rgba(255, 255, 255, 0.35)) !important;
+  flex-shrink: 0;
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+/* Hide "No public profile found" empty state */
+.shiru-no-public-empty {
+  display: none !important;
+}
+
 /* Glossy Black & Metallic Ash Cards */
 .fv-main,
 .fv-main div,
@@ -55,12 +154,12 @@ body,
 }
 
 /* Login / Auth view outside .fv-shell */
-#root > div:not(.fv-shell) {
+#root > div:not(.fv-shell):not(.shiru-top-trigger):not(.shiru-top-right-bar):not(.shiru-drawer-backdrop) {
   background: radial-gradient(circle at top, #18181d 0%, #030304 70%) !important;
   color: var(--fv-white) !important;
 }
 
-#root > div:not(.fv-shell) div {
+#root > div:not(.fv-shell):not(.shiru-top-trigger):not(.shiru-top-right-bar):not(.shiru-drawer-backdrop) div {
   background: var(--fv-gloss-surface) !important;
   color: var(--fv-white) !important;
   border-color: var(--fv-ash-border) !important;
@@ -69,8 +168,8 @@ body,
     0 14px 36px rgba(0, 0, 0, 0.8) !important;
 }
 
-/* Glossy Black Inputs, Selects & Textareas */
-input,
+/* Glossy Black Inputs, Selects & Textareas (excluding top-right borderless search) */
+input:not(.shiru-top-search-input),
 select,
 textarea {
   background: linear-gradient(180deg, #070709 0%, #121216 100%) !important;
@@ -89,7 +188,7 @@ textarea::placeholder {
   opacity: 1 !important;
 }
 
-input:focus,
+input:not(.shiru-top-search-input):focus,
 select:focus,
 textarea:focus {
   outline: none !important;
@@ -140,7 +239,7 @@ button[type="submit"]:hover {
     0 8px 22px rgba(0, 0, 0, 0.85) !important;
 }
 
-.fv-main button:not([type="submit"]),
+.fv-main button:not([type="submit"]):not(.shiru-search-icon-btn):not(.shiru-footer-clean button):not(footer button),
 #root > div:not(.fv-shell) button:not([type="submit"]) {
   background: var(--fv-gloss-btn) !important;
   color: var(--fv-white) !important;
@@ -151,7 +250,7 @@ button[type="submit"]:hover {
   font-weight: 600;
 }
 
-.fv-main button:not([type="submit"]):hover,
+.fv-main button:not([type="submit"]):not(.shiru-search-icon-btn):not(.shiru-footer-clean button):not(footer button):hover,
 #root > div:not(.fv-shell) button:not([type="submit"]):hover {
   background: var(--fv-gloss-btn-hover) !important;
   border-color: var(--fv-white) !important;
@@ -164,4 +263,65 @@ button[type="submit"]:hover {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 12px 30px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* Keep About Us, Family Concern, Our Mission items outline-free, but give the Footer container a clean outline */
+.fv-main .shiru-footer-clean *,
+.fv-main .shiru-footer-clean button,
+.fv-main .shiru-footer-clean a,
+.fv-main footer *,
+.fv-main footer button,
+.fv-main footer a,
+footer *,
+footer button,
+footer a {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.fv-main .shiru-footer-clean,
+.fv-main footer,
+footer {
+  background: var(--fv-gloss-surface) !important;
+  background-color: #101014 !important;
+  border: 1px solid var(--accent, var(--fv-ash-border)) !important;
+  border-radius: 14px !important;
+  outline: none !important;
+  box-shadow:
+    inset 0 1px 0 var(--fv-ash-highlight),
+    0 10px 24px rgba(0, 0, 0, 0.65) !important;
+  transition: border-color 0.4s ease !important;
+}
+/* Remove borders and glow from all text inputs, textareas, and selects across all pages */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+textarea,
+select,
+.shiru-lamp-input,
+.shiru-msg-input,
+.shiru-search-modal-input {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):hover,
+textarea:focus,
+textarea:hover,
+select:focus,
+select:hover,
+.shiru-lamp-input:focus,
+.shiru-lamp-input:hover,
+.shiru-msg-input:focus,
+.shiru-search-modal-input:focus {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
 }

@@ -64,7 +64,7 @@ export default function Footer({ onNavigateSection }) {
   };
 
   const modalPlaceholderMap = {
-    contact: 'Write your message or inquiry for the Family Vault team...',
+    contact: 'Write your message or inquiry for the SHIRU team...',
     report: 'Describe the issue or bug you encountered...',
     privacy_concern: 'Share any privacy question or Secret Key / data concern...'
   };
@@ -101,7 +101,7 @@ export default function Footer({ onNavigateSection }) {
                 letterSpacing: '0.4px'
               }}
             >
-              Family Vault
+              SHIRU
             </div>
             <p
               style={{
@@ -246,8 +246,8 @@ export default function Footer({ onNavigateSection }) {
             color: '#a1a1aa'
           }}
         >
-          <span>© 2026 Family Vault. All rights reserved.</span>
-          <span style={{ color: '#ffffff', fontWeight: '600' }}>support@familyvault.app</span>
+          <span>© 2026 SHIRU. All rights reserved.</span>
+          <span style={{ color: '#ffffff', fontWeight: '600' }}>support@shiru.app</span>
         </div>
       </footer>
 

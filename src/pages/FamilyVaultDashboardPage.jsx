@@ -1,17 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { useTheme } from '../context/ThemeContext';
 import {
-  Camera,
   Crown,
-  Edit3,
   KeyRound,
-  Lock,
+  Camera,
+  Edit3,
+  ChevronRight,
   Plus,
-  Image as ImageIcon,
-  Check,
-  X,
   Users,
-  ChevronRight
+  Image as ImageIcon,
+  LogOut,
+  Check,
+  X
 } from 'lucide-react';
+
+function stripUsernameFromName(rawName) {
+  if (!rawName) return 'Member';
+  return String(rawName).replace(/\s*\(@[^)]+\)\s*$/, '').trim();
+}
 
 export default function FamilyVaultDashboardPage({
   familyName,
@@ -19,9 +25,10 @@ export default function FamilyVaultDashboardPage({
   onUpdateFamilyName,
   onUpdateFamilyProfile,
   isFamilyCreator,
+  familyCreatorUserId,
   loggedInMemberId,
-  members,
-  memories,
+  members = [],
+  memories = [],
   onSelectMember,
   onOpenAddGrandparent,
   onOpenEditOwnProfile,
@@ -35,614 +42,527 @@ export default function FamilyVaultDashboardPage({
   onOpenKeyModal,
   onBackToGate
 }) {
-  const [isEditingFamily, setIsEditingFamily] = useState(false);
+  const { currentHue, currentAlpha } = useTheme();
+  const [editingFamily, setEditingFamily] = useState(false);
   const [draftFamilyName, setDraftFamilyName] = useState(familyName || '');
-  const [draftAvatarFile, setDraftAvatarFile] = useState(null);
-  const [draftAvatarPreview, setDraftAvatarPreview] = useState(familyAvatarUrl || '');
-  const [savingFamily, setSavingFamily] = useState(false);
-  const familyPhotoInputRef = useRef(null);
+  const [draftFamilyAvatar, setDraftFamilyAvatar] = useState(null);
 
-  useEffect(() => {
-    setDraftFamilyName(familyName || '');
-    setDraftAvatarPreview(familyAvatarUrl || '');
-  }, [familyName, familyAvatarUrl]);
+  const lampAccentColor = `hsl(${currentHue} calc(35% + ${currentAlpha} * 65%) calc(52% + ${currentAlpha} * 22%))`;
+  const lampGlowColor = `hsl(${currentHue} calc(40% + ${currentAlpha} * 60%) 60% / calc(0.32 + ${currentAlpha} * 0.45))`;
 
-  const handleOpenFamilyEditor = () => {
-    if (!isFamilyCreator) return;
-    setDraftFamilyName(familyName || '');
-    setDraftAvatarFile(null);
-    setDraftAvatarPreview(familyAvatarUrl || '');
-    setIsEditingFamily(true);
-  };
+  const grandparents = members.filter((m) =>
+    ['grandfather', 'grandmother'].includes((m.relation || '').toLowerCase())
+  );
+  const regularMembers = members.filter(
+    (m) => !['grandfather', 'grandmother'].includes((m.relation || '').toLowerCase())
+  );
 
-  const handleFamilyPhotoPick = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setDraftAvatarFile(file);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setDraftAvatarPreview(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+  const isMemberAdmin = (member) => {
+    if (!member) return false;
+    if (member.creator_user_id && familyCreatorUserId) {
+      return String(member.creator_user_id) === String(familyCreatorUserId);
+    }
+    if (member.is_admin === true) return true;
+    if (isFamilyCreator && member.id === loggedInMemberId) return true;
+    return false;
   };
 
   const handleSaveFamilyHeader = async (e) => {
     e.preventDefault();
-    if (!isFamilyCreator) return;
-    const cleanedName = draftFamilyName.trim();
-    if (!cleanedName) return;
-
-    setSavingFamily(true);
-    try {
-      if (typeof onUpdateFamilyProfile === 'function') {
-        await onUpdateFamilyProfile({
-          name: cleanedName,
-          avatarFile: draftAvatarFile,
-          previewUrl: draftAvatarPreview
-        });
-      } else if (typeof onUpdateFamilyName === 'function') {
-        await onUpdateFamilyName(cleanedName);
-      }
-      setIsEditingFamily(false);
-      setDraftAvatarFile(null);
-    } finally {
-      setSavingFamily(false);
+    if (onUpdateFamilyProfile) {
+      await onUpdateFamilyProfile({
+        name: draftFamilyName,
+        avatarFile: draftFamilyAvatar,
+        previewUrl: familyAvatarUrl
+      });
+    } else if (onUpdateFamilyName) {
+      await onUpdateFamilyName(draftFamilyName);
     }
+    setDraftFamilyAvatar(null);
+    setEditingFamily(false);
   };
 
-  const grandparents = (members || []).filter((m) =>
-    ['grandfather', 'grandmother'].includes((m.relation || '').toLowerCase())
-  );
-  const regularMembers = (members || []).filter(
-    (m) => !['grandfather', 'grandmother'].includes((m.relation || '').toLowerCase())
-  );
-
-  const activeCircleSrc = draftAvatarPreview || familyAvatarUrl || '';
-
   return (
-    <div style={{ display: 'grid', gap: '24px' }}>
+    <div style={{ maxWidth: '860px', margin: '0 auto 56px auto' }}>
+      <style>{`
+        .shiru-vault-banner {
+          background: linear-gradient(180deg, #16181e 0%, #0e1014 100%) !important;
+          border: 1.5px solid var(--accent, ${lampAccentColor}) !important;
+          border-radius: 18px !important;
+          padding: 24px !important;
+          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 18px ${lampGlowColor} !important;
+          margin-bottom: 26px !important;
+          transition: border-color 0.45s ease, box-shadow 0.45s ease !important;
+        }
+        .shiru-member-card {
+          position: relative !important;
+          background: linear-gradient(180deg, #14161b 0%, #0d0e12 100%) !important;
+          border: 1.5px solid var(--accent, ${lampAccentColor}) !important;
+          border-radius: 18px !important;
+          padding: 24px 22px 22px !important;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 14px ${lampGlowColor} !important;
+          color: #ffffff !important;
+          transition: transform 0.18s ease, border-color 0.45s ease, box-shadow 0.45s ease !important;
+        }
+        .shiru-member-card:hover {
+          transform: translateY(-2px) !important;
+        }
+        .shiru-member-edit-btn {
+          position: absolute !important;
+          top: 16px !important;
+          right: 16px !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 6px !important;
+          padding: 7px 14px !important;
+          border-radius: 10px !important;
+          background: linear-gradient(180deg, #23262f 0%, #14161c 100%) !important;
+          border: 1px solid var(--accent, ${lampAccentColor}) !important;
+          color: #ffffff !important;
+          font-size: 13px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+        }
+        .shiru-know-more-btn {
+          width: 100% !important;
+          margin-top: 16px !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          padding: 12px 16px !important;
+          border-radius: 12px !important;
+          background: linear-gradient(180deg, #1d2027 0%, #121419 100%) !important;
+          border: 1px solid var(--accent, ${lampAccentColor}) !important;
+          color: #ffffff !important;
+          font-size: 14px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+        }
+        .shiru-vault-action-btn {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 7px !important;
+          padding: 9px 14px !important;
+          border-radius: 10px !important;
+          background: linear-gradient(180deg, #22252e 0%, #13151a 100%) !important;
+          border: 1px solid var(--accent, ${lampAccentColor}) !important;
+          color: #ffffff !important;
+          font-size: 13px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+        }
+      `}</style>
+
+      {/* Family Header Banner */}
       <div
+        className="shiru-vault-banner"
         style={{
-          backgroundColor: '#1e293b',
-          border: '1px solid #334155',
-          borderRadius: '16px',
-          padding: '20px 24px'
+          borderColor: lampAccentColor,
+          boxShadow: `0 16px 40px rgba(0, 0, 0, 0.65), 0 0 18px ${lampGlowColor}`
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '14px'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-            {activeCircleSrc ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            {familyAvatarUrl ? (
               <img
-                src={activeCircleSrc}
-                alt={familyName || 'Family'}
+                src={familyAvatarUrl}
+                alt={familyName}
                 style={{
-                  width: '54px',
-                  height: '54px',
+                  width: '68px',
+                  height: '68px',
                   borderRadius: '50%',
                   objectFit: 'cover',
-                  border: '2px solid #fbbf24',
-                  backgroundColor: '#0f172a',
-                  flexShrink: 0
+                  border: `2.5px solid ${lampAccentColor}`,
+                  boxShadow: `0 0 14px ${lampGlowColor}`
                 }}
               />
             ) : (
               <div
                 style={{
-                  width: '54px',
-                  height: '54px',
+                  width: '68px',
+                  height: '68px',
                   borderRadius: '50%',
-                  backgroundColor: '#0f172a',
-                  border: '2px solid #38bdf8',
+                  backgroundColor: '#1f222b',
+                  border: `2.5px solid ${lampAccentColor}`,
+                  boxShadow: `0 0 14px ${lampGlowColor}`,
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
+                  justifyContent: 'center'
                 }}
               >
-                <Users size={22} color="#38bdf8" />
+                <Users size={28} color={lampAccentColor} />
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0, fontSize: '24px', color: '#f8fafc', fontWeight: '800' }}>
-                Welcome {familyName || 'Family'}
-              </h2>
-
-              {isFamilyCreator && (
-                <button
-                  type="button"
-                  title="Edit Family Name & Picture"
-                  onClick={handleOpenFamilyEditor}
-                  style={{
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #38bdf8',
-                    color: '#38bdf8',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Edit3 size={15} />
-                </button>
-              )}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 800, color: '#ffffff' }}>
+                  {familyName}
+                </h1>
+                {isFamilyCreator && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      border: `1px solid ${lampAccentColor}`,
+                      color: lampAccentColor
+                    }}
+                  >
+                    <Crown size={12} /> Admin
+                  </span>
+                )}
+              </div>
+              <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#a1a1aa' }}>
+                Private Family Vault · {members.length} Member(s)
+              </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            {isFamilyCreator && typeof onOpenKeyModal === 'function' && (
-              <button
-                type="button"
-                onClick={onOpenKeyModal}
-                style={{
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #fbbf24',
-                  color: '#fbbf24',
-                  padding: '8px 14px',
-                  borderRadius: '8px',
-                  fontSize: '12.5px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <KeyRound size={14} /> Change Secret Key
-              </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {isFamilyCreator && (
+              <>
+                <button
+                  type="button"
+                  className="shiru-vault-action-btn"
+                  style={{ borderColor: lampAccentColor }}
+                  onClick={() => {
+                    setDraftFamilyName(familyName);
+                    setEditingFamily((prev) => !prev);
+                  }}
+                >
+                  <Edit3 size={14} color={lampAccentColor} />
+                  <span>Edit Family</span>
+                </button>
+                <button
+                  type="button"
+                  className="shiru-vault-action-btn"
+                  style={{ borderColor: lampAccentColor }}
+                  onClick={onOpenKeyModal}
+                >
+                  <KeyRound size={14} color={lampAccentColor} />
+                  <span>Change Key</span>
+                </button>
+              </>
             )}
-
-            {typeof onBackToGate === 'function' && (
-              <button
-                type="button"
-                onClick={onBackToGate}
-                style={{
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #475569',
-                  color: '#e2e8f0',
-                  padding: '8px 14px',
-                  borderRadius: '8px',
-                  fontSize: '12.5px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Lock size={14} /> Lock Vault
-              </button>
-            )}
+            <button
+              type="button"
+              className="shiru-vault-action-btn"
+              style={{ borderColor: lampAccentColor }}
+              onClick={onBackToGate}
+            >
+              <LogOut size={14} color={lampAccentColor} />
+              <span>Exit Vault</span>
+            </button>
           </div>
         </div>
 
-        {isEditingFamily && isFamilyCreator && (
+        {isFamilyCreator && editingFamily && (
           <form
             onSubmit={handleSaveFamilyHeader}
             style={{
               marginTop: '18px',
-              paddingTop: '18px',
-              borderTop: '1px solid #334155',
-              backgroundColor: '#0f172a',
-              borderRadius: '12px',
-              padding: '16px',
-              display: 'grid',
-              gap: '14px'
+              paddingTop: '16px',
+              borderTop: '1px solid rgba(255,255,255,0.1)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '10px'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-              {draftAvatarPreview ? (
-                <img
-                  src={draftAvatarPreview}
-                  alt="Family Preview"
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    borderRadius: '50%',
-                    objectFit: 'cover',
-                    border: '2px solid #38bdf8'
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    borderRadius: '50%',
-                    backgroundColor: '#1e293b',
-                    border: '1px dashed #475569',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <Camera size={22} color="#94a3b8" />
-                </div>
-              )}
-
-              <div>
-                <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#e2e8f0', marginBottom: '6px' }}>
-                  Family Profile Picture:
-                </div>
-                <input
-                  ref={familyPhotoInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFamilyPhotoPick}
-                  style={{ display: 'none' }}
-                />
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={() => familyPhotoInputRef.current?.click()}
-                    style={{
-                      backgroundColor: '#1e293b',
-                      border: '1px solid #38bdf8',
-                      color: '#38bdf8',
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      fontWeight: '700',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Choose Family Picture
-                  </button>
-                  <span style={{ fontSize: '12px', color: draftAvatarFile ? '#34d399' : '#94a3b8' }}>
-                    {draftAvatarFile ? draftAvatarFile.name : 'Current family picture active'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '6px' }}>
-                Family Name:
-              </label>
-              <input
-                type="text"
-                required
-                value={draftFamilyName}
-                onChange={(e) => setDraftFamilyName(e.target.value)}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '10px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #38bdf8',
-                  color: '#ffffff',
-                  fontSize: '14px'
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEditingFamily(false);
-                  setDraftAvatarFile(null);
-                  setDraftAvatarPreview(familyAvatarUrl || '');
-                }}
-                style={{
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #475569',
-                  color: '#cbd5e1',
-                  padding: '8px 14px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                <X size={15} /> Cancel
-              </button>
-
-              <button
-                type="submit"
-                disabled={savingFamily}
-                style={{
-                  backgroundColor: '#10b981',
-                  border: 'none',
-                  color: '#064e3b',
-                  padding: '8px 16px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: '800',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                <Check size={15} /> {savingFamily ? 'Saving...' : 'Save Family'}
-              </button>
-            </div>
+            <input
+              type="text"
+              required
+              value={draftFamilyName}
+              onChange={(e) => setDraftFamilyName(e.target.value)}
+              placeholder="Family Name"
+              style={{
+                flex: '1 1 200px',
+                padding: '9px 12px',
+                borderRadius: '9px',
+                backgroundColor: '#0d0e12',
+                border: `1.5px solid ${lampAccentColor}`,
+                color: '#ffffff',
+                fontSize: '14px'
+              }}
+            />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setDraftFamilyAvatar(e.target.files?.[0] || null)}
+              style={{ fontSize: '12.5px', color: '#e4e4e7' }}
+            />
+            <button
+              type="submit"
+              className="shiru-vault-action-btn"
+              style={{ borderColor: lampAccentColor }}
+            >
+              <Check size={14} color={lampAccentColor} />
+              <span>Save</span>
+            </button>
+            <button
+              type="button"
+              className="shiru-vault-action-btn"
+              onClick={() => setEditingFamily(false)}
+            >
+              <X size={14} />
+              <span>Cancel</span>
+            </button>
           </form>
         )}
       </div>
 
-      {/* GRANDPARENT PROFILES */}
-      <div
-        style={{
-          background: 'linear-gradient(145deg, #291d06 0%, #1e293b 100%)',
-          border: '1px solid #d97706',
-          borderRadius: '16px',
-          padding: '22px'
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '10px',
-            marginBottom: '16px'
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: '16px', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Crown size={18} /> GRANDPARENT PROFILES
-          </h3>
+      {/* Grandparents Section */}
+      {(grandparents.length > 0 || isFamilyCreator) && (
+        <div style={{ marginBottom: '28px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+            <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
+              Grandparents ({grandparents.length})
+            </h2>
+            {isFamilyCreator && (
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="shiru-vault-action-btn"
+                  style={{ borderColor: lampAccentColor }}
+                  onClick={() => onOpenAddGrandparent('Grandfather')}
+                >
+                  <Plus size={14} color={lampAccentColor} />
+                  <span>Add Grandfather</span>
+                </button>
+                <button
+                  type="button"
+                  className="shiru-vault-action-btn"
+                  style={{ borderColor: lampAccentColor }}
+                  onClick={() => onOpenAddGrandparent('Grandmother')}
+                >
+                  <Plus size={14} color={lampAccentColor} />
+                  <span>Add Grandmother</span>
+                </button>
+              </div>
+            )}
+          </div>
 
-          {isFamilyCreator && typeof onOpenAddGrandparent === 'function' && (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => onOpenAddGrandparent('Grandfather')}
-                style={{
-                  backgroundColor: '#f59e0b',
-                  color: '#291d06',
-                  border: 'none',
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                + Add Grandfather
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenAddGrandparent('Grandmother')}
-                style={{
-                  backgroundColor: '#f59e0b',
-                  color: '#291d06',
-                  border: 'none',
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                + Add Grandmother
-              </button>
+          {grandparents.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '18px' }}>
+              {grandparents.map((gp) => {
+                const cleanName = stripUsernameFromName(gp.full_name);
+                return (
+                  <div
+                    key={gp.id}
+                    className="shiru-member-card"
+                    style={{
+                      borderColor: lampAccentColor,
+                      boxShadow: `0 12px 32px rgba(0, 0, 0, 0.55), 0 0 14px ${lampGlowColor}`
+                    }}
+                  >
+                    {isFamilyCreator && (
+                      <button
+                        type="button"
+                        className="shiru-member-edit-btn"
+                        style={{ borderColor: lampAccentColor }}
+                        onClick={() => onOpenEditOwnProfile(gp)}
+                      >
+                        Edit
+                      </button>
+                    )}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: '16px' }}>
+                      {gp.avatar_url ? (
+                        <img
+                          src={gp.avatar_url}
+                          alt={cleanName}
+                          style={{
+                            width: '74px',
+                            height: '74px',
+                            borderRadius: '50%',
+                            objectFit: 'cover',
+                            border: `2.5px solid ${lampAccentColor}`,
+                            boxShadow: `0 0 14px ${lampGlowColor}`,
+                            marginBottom: '10px'
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: '74px',
+                            height: '74px',
+                            borderRadius: '50%',
+                            backgroundColor: '#1f222b',
+                            border: `2.5px solid ${lampAccentColor}`,
+                            boxShadow: `0 0 14px ${lampGlowColor}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '26px',
+                            fontWeight: 800,
+                            color: '#ffffff',
+                            marginBottom: '10px'
+                          }}
+                        >
+                          {cleanName.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+
+                      <div style={{ fontSize: '19px', fontWeight: 800, color: '#ffffff' }}>
+                        {cleanName}
+                      </div>
+                      <div style={{ fontSize: '13.5px', fontWeight: 600, color: lampAccentColor, marginTop: '3px' }}>
+                        {gp.relation}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gap: '6px', fontSize: '14px', color: '#e4e4e7' }}>
+                      {gp.birth_date && (
+                        <div>
+                          <strong style={{ color: '#ffffff' }}>Date of Birth:</strong> {gp.birth_date}
+                        </div>
+                      )}
+                      {gp.father_name && (
+                        <div>
+                          <strong style={{ color: '#ffffff' }}>Father&apos;s Name:</strong> {gp.father_name}
+                        </div>
+                      )}
+                      {gp.mother_name && (
+                        <div>
+                          <strong style={{ color: '#ffffff' }}>Mother&apos;s Name:</strong> {gp.mother_name}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="shiru-know-more-btn"
+                      style={{ borderColor: lampAccentColor }}
+                      onClick={() => onSelectMember(gp)}
+                    >
+                      <span>Click here to know more</span>
+                      <ChevronRight size={17} color={lampAccentColor} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
+      )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '16px' }}>
-          {grandparents.map((gp) => (
-            <div
-              key={gp.id}
-              style={{
-                backgroundColor: '#0f172a',
-                border: '1px solid #fbbf24',
-                borderRadius: '12px',
-                padding: '16px',
-                display: 'grid',
-                gap: '10px',
-                position: 'relative'
-              }}
-            >
-              {isFamilyCreator && typeof onOpenEditOwnProfile === 'function' && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      {/* Family Members Section */}
+      <div style={{ marginBottom: '32px' }}>
+        <h2 style={{ margin: '0 0 14px 0', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
+          Family Members ({regularMembers.length})
+        </h2>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '18px' }}>
+          {regularMembers.map((member) => {
+            const cleanName = stripUsernameFromName(member.full_name);
+            const roleLabel = isMemberAdmin(member) ? 'Admin' : 'Member';
+            const canEdit = member.id === loggedInMemberId;
+
+            return (
+              <div
+                key={member.id}
+                className="shiru-member-card"
+                style={{
+                  borderColor: lampAccentColor,
+                  boxShadow: `0 12px 32px rgba(0, 0, 0, 0.55), 0 0 14px ${lampGlowColor}`
+                }}
+              >
+                {canEdit && (
                   <button
                     type="button"
-                    onClick={() => onOpenEditOwnProfile(gp)}
-                    style={{
-                      backgroundColor: '#291d06',
-                      border: '1px solid #fbbf24',
-                      color: '#fbbf24',
-                      padding: '4px 10px',
-                      borderRadius: '7px',
-                      fontSize: '11.5px',
-                      fontWeight: '700',
-                      cursor: 'pointer'
-                    }}
+                    className="shiru-member-edit-btn"
+                    style={{ borderColor: lampAccentColor }}
+                    onClick={() => onOpenEditOwnProfile(member)}
                   >
                     Edit
                   </button>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '8px' }}>
-                {gp.avatar_url ? (
-                  <img
-                    src={gp.avatar_url}
-                    alt={gp.full_name}
-                    style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: '58px',
-                      height: '58px',
-                      borderRadius: '50%',
-                      backgroundColor: '#451a03',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#fbbf24',
-                      fontWeight: '700'
-                    }}
-                  >
-                    {(gp.full_name || 'G')[0]}
-                  </div>
                 )}
-                <div>
-                  <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '15px' }}>{gp.full_name}</div>
-                  <div style={{ fontSize: '12px', color: '#fbbf24', fontWeight: '600' }}>{gp.relation}</div>
-                </div>
-              </div>
 
-              <div style={{ fontSize: '12.5px', color: '#cbd5e1', display: 'grid', gap: '4px' }}>
-                <div><strong>Date of Birth:</strong> {gp.birth_date || 'Not added'}</div>
-                <div><strong>Father&apos;s Name:</strong> {gp.father_name || 'Not added'}</div>
-                <div><strong>Mother&apos;s Name:</strong> {gp.mother_name || 'Not added'}</div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onSelectMember?.(gp)}
-                style={{
-                  marginTop: '2px',
-                  width: '100%',
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #475569',
-                  color: '#f8fafc',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  fontSize: '12.5px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between'
-                }}
-              >
-                <span>Click here to know more</span>
-                <ChevronRight size={15} color="#fbbf24" />
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* FAMILY MEMBERS */}
-      <div
-        style={{
-          backgroundColor: '#1e293b',
-          border: '1px solid #334155',
-          borderRadius: '16px',
-          padding: '22px'
-        }}
-      >
-        <h3 style={{ margin: '0 0 14px 0', fontSize: '16px', color: '#38bdf8' }}>
-          Family Members ({regularMembers.length})
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '16px' }}>
-          {regularMembers.map((m) => {
-            const isOwn = m.id === loggedInMemberId;
-            return (
-              <div
-                key={m.id}
-                style={{
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #334155',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  display: 'grid',
-                  gap: '10px'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'flex-end', minHeight: '24px' }}>
-                  {isOwn && typeof onOpenEditOwnProfile === 'function' && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenEditOwnProfile(m)}
-                      style={{
-                        backgroundColor: '#1e293b',
-                        border: '1px solid #10b981',
-                        color: '#34d399',
-                        padding: '4px 10px',
-                        borderRadius: '7px',
-                        fontSize: '11.5px',
-                        fontWeight: '700',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Edit
-                    </button>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '8px' }}>
-                  {m.avatar_url ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: '16px' }}>
+                  {member.avatar_url ? (
                     <img
-                      src={m.avatar_url}
-                      alt={m.full_name}
-                      style={{ width: '54px', height: '54px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #10b981' }}
+                      src={member.avatar_url}
+                      alt={cleanName}
+                      style={{
+                        width: '74px',
+                        height: '74px',
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        border: `2.5px solid ${lampAccentColor}`,
+                        boxShadow: `0 0 14px ${lampGlowColor}`,
+                        marginBottom: '10px'
+                      }}
                     />
                   ) : (
                     <div
                       style={{
-                        width: '54px',
-                        height: '54px',
+                        width: '74px',
+                        height: '74px',
                         borderRadius: '50%',
-                        backgroundColor: '#1e293b',
+                        backgroundColor: '#1f222b',
+                        border: `2.5px solid ${lampAccentColor}`,
+                        boxShadow: `0 0 14px ${lampGlowColor}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#38bdf8',
-                        fontWeight: '700'
+                        fontSize: '26px',
+                        fontWeight: 800,
+                        color: '#ffffff',
+                        marginBottom: '10px'
                       }}
                     >
-                      {(m.full_name || 'M')[0]}
+                      {cleanName.charAt(0).toUpperCase()}
                     </div>
                   )}
-                  <div>
-                    <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '14.5px' }}>{m.full_name}</div>
-                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>{m.relation}</div>
+
+                  <div style={{ fontSize: '19px', fontWeight: 800, color: '#ffffff' }}>
+                    {cleanName}
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      color: roleLabel === 'Admin' ? lampAccentColor : '#a1a1aa',
+                      marginTop: '3px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px'
+                    }}
+                  >
+                    {roleLabel === 'Admin' && <Crown size={13} color={lampAccentColor} />}
+                    <span>{roleLabel}</span>
                   </div>
                 </div>
 
-                <div style={{ fontSize: '12.5px', color: '#cbd5e1', display: 'grid', gap: '4px' }}>
-                  <div><strong>Date of Birth:</strong> {m.birth_date || 'Not added'}</div>
-                  <div><strong>Father&apos;s Name:</strong> {m.father_name || 'Not added'}</div>
-                  <div><strong>Mother&apos;s Name:</strong> {m.mother_name || 'Not added'}</div>
+                <div style={{ display: 'grid', gap: '6px', fontSize: '14px', color: '#e4e4e7' }}>
+                  <div>
+                    <strong style={{ color: '#ffffff' }}>Date of Birth:</strong>{' '}
+                    {member.birth_date || 'Not set'}
+                  </div>
+                  <div>
+                    <strong style={{ color: '#ffffff' }}>Father&apos;s Name:</strong>{' '}
+                    {member.father_name || 'Not set'}
+                  </div>
+                  <div>
+                    <strong style={{ color: '#ffffff' }}>Mother&apos;s Name:</strong>{' '}
+                    {member.mother_name || 'Not set'}
+                  </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => onSelectMember?.(m)}
-                  style={{
-                    marginTop: '2px',
-                    width: '100%',
-                    backgroundColor: '#1e293b',
-                    border: '1px solid #334155',
-                    color: '#e2e8f0',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    fontSize: '12.5px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}
+                  className="shiru-know-more-btn"
+                  style={{ borderColor: lampAccentColor }}
+                  onClick={() => onSelectMember(member)}
                 >
                   <span>Click here to know more</span>
-                  <ChevronRight size={15} color="#38bdf8" />
+                  <ChevronRight size={17} color={lampAccentColor} />
                 </button>
               </div>
             );
@@ -650,97 +570,137 @@ export default function FamilyVaultDashboardPage({
         </div>
       </div>
 
-      {/* FAMILY MEMORIES */}
-      <div
-        style={{
-          backgroundColor: '#1e293b',
-          border: '1px solid #334155',
-          borderRadius: '16px',
-          padding: '22px'
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ImageIcon size={17} color="#38bdf8" /> Family Memories ({(memories || []).length})
-          </h3>
-          {typeof setShowAddMemory === 'function' && (
-            <button
-              type="button"
-              onClick={() => setShowAddMemory(!showAddMemory)}
-              style={{
-                backgroundColor: '#10b981',
-                color: '#064e3b',
-                border: 'none',
-                padding: '7px 13px',
-                borderRadius: '8px',
-                fontSize: '12.5px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
-              <Plus size={15} /> Add Memory
-            </button>
-          )}
+      {/* Shared Family Memories Section */}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
+            Family Memories ({memories.length})
+          </h2>
+          <button
+            type="button"
+            className="shiru-vault-action-btn"
+            style={{ borderColor: lampAccentColor }}
+            onClick={() => setShowAddMemory((prev) => !prev)}
+          >
+            <Camera size={14} color={lampAccentColor} />
+            <span>{showAddMemory ? 'Close Form' : 'Add Memory'}</span>
+          </button>
         </div>
 
-        {showAddMemory && typeof handleUploadMemory === 'function' && (
+        {showAddMemory && (
           <form
             onSubmit={(e) => handleUploadMemory(e, null)}
             style={{
-              backgroundColor: '#0f172a',
-              border: '1px solid #334155',
-              borderRadius: '12px',
-              padding: '14px',
-              marginBottom: '16px',
+              backgroundColor: '#14161b',
+              border: `1.5px solid ${lampAccentColor}`,
+              borderRadius: '14px',
+              padding: '18px',
+              marginBottom: '18px',
               display: 'grid',
-              gap: '10px'
+              gap: '12px'
             }}
           >
             <input
+              type="text"
               required
               placeholder="Memory Title"
-              value={memoryForm?.title || ''}
-              onChange={(e) => setMemoryForm((prev) => ({ ...prev, title: e.target.value }))}
-              style={{ padding: '9px 12px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #475569', color: '#fff' }}
+              value={memoryForm.title}
+              onChange={(e) => setMemoryForm({ ...memoryForm, title: e.target.value })}
+              style={{
+                padding: '10px 12px',
+                borderRadius: '9px',
+                backgroundColor: '#0d0e12',
+                border: `1px solid ${lampAccentColor}`,
+                color: '#ffffff'
+              }}
             />
             <input
-              type="file"
-              accept="image/*,video/*"
-              required
-              onChange={(e) => setMediaFile?.(e.target.files?.[0] || null)}
-              style={{ fontSize: '12px', color: '#cbd5e1' }}
+              type="text"
+              placeholder="Short description"
+              value={memoryForm.description}
+              onChange={(e) => setMemoryForm({ ...memoryForm, description: e.target.value })}
+              style={{
+                padding: '10px 12px',
+                borderRadius: '9px',
+                backgroundColor: '#0d0e12',
+                border: `1px solid ${lampAccentColor}`,
+                color: '#ffffff'
+              }}
             />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+              <input
+                type="date"
+                value={memoryForm.event_date}
+                onChange={(e) => setMemoryForm({ ...memoryForm, event_date: e.target.value })}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: '9px',
+                  backgroundColor: '#0d0e12',
+                  border: `1px solid ${lampAccentColor}`,
+                  color: '#ffffff'
+                }}
+              />
+              <input
+                type="file"
+                accept="image/*,video/*"
+                required
+                onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
+                style={{ fontSize: '13px', color: '#e4e4e7' }}
+              />
+            </div>
             <button
               type="submit"
               disabled={uploading}
-              style={{
-                backgroundColor: '#0284c7',
-                color: '#fff',
-                border: 'none',
-                padding: '9px 14px',
-                borderRadius: '8px',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
+              className="shiru-vault-action-btn"
+              style={{ borderColor: lampAccentColor, justifyContent: 'center' }}
             >
-              {uploading ? 'Uploading...' : 'Upload Memory'}
+              {uploading ? 'Uploading...' : 'Save Memory'}
             </button>
           </form>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
-          {(memories || []).map((item) => (
-            <div key={item.id} style={{ backgroundColor: '#0f172a', borderRadius: '10px', overflow: 'hidden', border: '1px solid #334155' }}>
-              {item.media_url && (
-                <img src={item.media_url} alt={item.title} style={{ width: '100%', height: '125px', objectFit: 'cover' }} />
-              )}
-              <div style={{ padding: '8px 10px', fontSize: '12.5px', fontWeight: '600' }}>{item.title}</div>
-            </div>
-          ))}
-        </div>
+        {memories.length === 0 ? (
+          <div
+            style={{
+              backgroundColor: '#14161b',
+              border: `1px solid ${lampAccentColor}`,
+              borderRadius: '14px',
+              padding: '20px',
+              textAlign: 'center',
+              color: '#a1a1aa',
+              fontSize: '13.5px'
+            }}
+          >
+            <ImageIcon size={22} color={lampAccentColor} style={{ marginBottom: '6px' }} />
+            <div>No shared memories uploaded yet.</div>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+            {memories.map((mem) => (
+              <div
+                key={mem.id}
+                style={{
+                  backgroundColor: '#14161b',
+                  border: `1.5px solid ${lampAccentColor}`,
+                  borderRadius: '14px',
+                  overflow: 'hidden'
+                }}
+              >
+                {mem.media_type === 'video' ? (
+                  <video src={mem.media_url} controls style={{ width: '100%', height: '190px', objectFit: 'cover' }} />
+                ) : (
+                  <img src={mem.media_url} alt={mem.title} style={{ width: '100%', height: '190px', objectFit: 'cover' }} />
+                )}
+                <div style={{ padding: '12px 14px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '14.5px', color: '#ffffff' }}>{mem.title}</div>
+                  {mem.description && (
+                    <div style={{ fontSize: '12.5px', color: '#a1a1aa', marginTop: '4px' }}>{mem.description}</div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

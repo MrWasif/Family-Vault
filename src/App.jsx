@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabaseClient';
-import Sidebar from './Sidebar';
+import { useTheme } from './context/ThemeContext';
 import Footer from './Footer';
 import LoginPage from './pages/LoginPage';
 import HomeFeedPage from './pages/HomeFeedPage';
@@ -10,15 +10,49 @@ import EnterFamilyGatePage from './pages/EnterFamilyGatePage';
 import FamilyVaultDashboardPage from './pages/FamilyVaultDashboardPage';
 import MemberProfilePage from './pages/MemberProfilePage';
 import EditProfilePage from './pages/EditProfilePage';
-import { Bell, X, Camera, Check, KeyRound, Crown } from 'lucide-react';
+import {
+  Bell,
+  X,
+  Camera,
+  Check,
+  KeyRound,
+  Crown,
+  Menu,
+  Home,
+  Users,
+  UserPlus,
+  DoorOpen,
+  Info,
+  HeartHandshake,
+  Settings,
+  LogOut,
+  ArrowLeft,
+  Search,
+  Clock,
+  ArrowUpRight,
+  MessageCircle,
+  Send
+} from 'lucide-react';
 
-const SESSION_KEY = 'fv_app_session_v3';
-const SAVED_CREDENTIALS_PREFIX = 'fv_saved_vault_credentials_v4';
-const SAVED_PROFILES_PREFIX = 'fv_saved_vault_profiles_v4';
+const SESSION_KEY = 'shiru_app_session_v3';
+const SAVED_CREDENTIALS_PREFIX = 'shiru_saved_vault_credentials_v4';
+const SAVED_PROFILES_PREFIX = 'shiru_saved_vault_profiles_v4';
+const RECENT_SEARCHES_PREFIX = 'shiru_recent_searches_v1';
+const FAMILY_CHAT_PREFIX = 'shiru_family_chat_v1';
+const ENCRYPTED_PREFIX = 'SHIRU_ENC_V1:';
+const PUBLIC_DIRECTORY_KEY = 'SHIRU_PUBLIC_DIRECTORY_KEY_2026';
 
 const COLOUR_CHOICES = ['Black', 'White', 'Ash', 'Charcoal', 'Silver', 'Slate', 'Obsidian', 'Graphite'];
 const FOOD_CHOICES = ['Kacchi Biryani', 'Hilsha Fish', 'Beef Tehari', 'Polao & Chicken', 'Burger', 'Pizza', 'Pitha', 'Ice Cream'];
 const DRESS_CHOICES = ['Panjabi', 'Saree', 'Shirt & Pant', 'T-Shirt & Jeans', 'Salwar Kameez', 'Suit'];
+
+function isValidStrongSecretKey(key) {
+  if (!key || key.length !== 10) return false;
+  const hasLetter = /[A-Za-z]/.test(key);
+  const hasNumber = /[0-9]/.test(key);
+  const hasSpecial = /[^A-Za-z0-9]/.test(key);
+  return hasLetter && hasNumber && hasSpecial;
+}
 
 function getUserScopeKey(user) {
   const raw = user?.id || user?.username || 'guest';
@@ -56,9 +90,41 @@ function loadUserVaultProfiles(user) {
   }
 }
 
+function loadUserRecentSearches(user) {
+  if (!user) return [];
+  try {
+    const key = `${RECENT_SEARCHES_PREFIX}_${getUserScopeKey(user)}`;
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadFamilyChatMessages(famTag) {
+  const cleanTag = normalizeTag(famTag || 'default_family');
+  try {
+    const raw = localStorage.getItem(`${FAMILY_CHAT_PREFIX}_${cleanTag}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFamilyChatMessages(famTag, list) {
+  const cleanTag = normalizeTag(famTag || 'default_family');
+  try {
+    localStorage.setItem(`${FAMILY_CHAT_PREFIX}_${cleanTag}`, JSON.stringify(list));
+  } catch (e) {
+    console.warn(e);
+  }
+}
+
 function generateUniqueMemberId() {
   const randomPart = Math.floor(100000 + Math.random() * 900000);
-  return `FV-${randomPart}`;
+  return `SH-${randomPart}`;
 }
 
 function normalizeTag(value) {
@@ -88,7 +154,13 @@ function toggleChoiceValue(currentStr, choice) {
 
 function parseSpecialDatesList(member) {
   if (!member) return [{ date: '', description: '' }];
+  if (Array.isArray(member.special_dates_list) && member.special_dates_list.length > 0) {
+    return member.special_dates_list;
+  }
   const rawDesc = member.special_date_description || '';
+  if (rawDesc.startsWith(ENCRYPTED_PREFIX) || rawDesc.startsWith('FV_ENC_V1:')) {
+    return [{ date: '', description: '' }];
+  }
   if (rawDesc.startsWith('JSON_DATES:')) {
     try {
       const parsed = JSON.parse(rawDesc.replace('JSON_DATES:', ''));
@@ -132,6 +204,76 @@ async function computeKeyUniquenessFingerprint(secretKey) {
   return hashSecretKeyPBKDF2(secretKey, 'global_uniqueness_pepper_v1');
 }
 
+async function deriveAesKeyFromSecret(secretKey, saltText) {
+  const encoder = new TextEncoder();
+  const keyMaterial = await window.crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secretKey),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+  return window.crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(`fv_aes_salt_${saltText || 'default'}`),
+      iterations: 100000,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+async function encryptMemberPayload(payloadObj, secretKey, familyTag) {
+  const cleanKey = (secretKey || '').trim();
+  if (!cleanKey) return null;
+  const aesKey = await deriveAesKeyFromSecret(cleanKey, familyTag);
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const encryptedBuffer = await window.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    aesKey,
+    encoded
+  );
+  const ivHex = Array.from(iv)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  const cipherBase64 = btoa(String.fromCharCode(...new Uint8Array(encryptedBuffer)));
+  return `${ENCRYPTED_PREFIX}${ivHex}:${cipherBase64}`;
+}
+
+async function decryptMemberPayload(cipherText, secretKey, familyTag) {
+  if (!cipherText || typeof cipherText !== 'string') return null;
+  const activePrefix = cipherText.startsWith(ENCRYPTED_PREFIX)
+    ? ENCRYPTED_PREFIX
+    : cipherText.startsWith('FV_ENC_V1:')
+      ? 'FV_ENC_V1:'
+      : null;
+  if (!activePrefix) return null;
+
+  const cleanKey = (secretKey || '').trim();
+  if (!cleanKey) return null;
+  try {
+    const rawBody = cipherText.slice(activePrefix.length);
+    const [ivHex, cipherBase64] = rawBody.split(':');
+    if (!ivHex || !cipherBase64) return null;
+    const iv = new Uint8Array(ivHex.match(/.{1,2}/g).map((byte) => parseInt(byte, 16)));
+    const cipherBytes = Uint8Array.from(atob(cipherBase64), (c) => c.charCodeAt(0));
+    const aesKey = await deriveAesKeyFromSecret(cleanKey, familyTag);
+    const decryptedBuffer = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      aesKey,
+      cipherBytes
+    );
+    return JSON.parse(new TextDecoder().decode(decryptedBuffer));
+  } catch {
+    return null;
+  }
+}
+
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -161,11 +303,21 @@ function parseFamilyRegistryRow(row) {
 }
 
 export default function App() {
+  const { currentHue, currentAlpha } = useTheme();
   const initialSession = loadSavedSession();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [topSearchOpen, setTopSearchOpen] = useState(false);
+  const [topSearchText, setTopSearchText] = useState('');
+  const [recentSearches, setRecentSearches] = useState([]);
+  const topSearchInputRef = useRef(null);
+  const chatEndRef = useRef(null);
+  const chatInputRef = useRef(null);
 
   const [currentUser, setCurrentUser] = useState(initialSession.currentUser || null);
   const [activeSection, setActiveSection] = useState(initialSession.activeSection || 'home');
   const [allRows, setAllRows] = useState([]);
+  const [decryptedMap, setDecryptedMap] = useState({});
   const [memories, setMemories] = useState([]);
 
   const [isAuthorized, setIsAuthorized] = useState(Boolean(initialSession.isAuthorized));
@@ -177,6 +329,11 @@ export default function App() {
   const [activeFamilyTag, setActiveFamilyTag] = useState(initialSession.activeFamilyTag || '');
 
   const [savedVaultProfiles, setSavedVaultProfiles] = useState([]);
+
+  // Family Chat Messenger State
+  const [familyChatOpen, setFamilyChatOpen] = useState(false);
+  const [chatMessageInput, setChatMessageInput] = useState('');
+  const [chatMessages, setChatMessages] = useState([]);
 
   const [famRegName, setFamRegName] = useState('');
   const [famRegSecretKey, setFamRegSecretKey] = useState('');
@@ -199,8 +356,8 @@ export default function App() {
   const [congratsData, setCongratsData] = useState(null);
   const [copied, setCopied] = useState(false);
 
-  const [secretKeyInput, setSecretKeyInput] = useState('');
-  const [memberIdInput, setMemberIdInput] = useState('');
+  const [secretKeyInput, setSecretKeyInput] = useState(initialSession.secretKeyInput || '');
+  const [memberIdInput, setMemberIdInput] = useState(initialSession.memberIdInput || '');
 
   const [selectedMemberId, setSelectedMemberId] = useState(initialSession.selectedMemberId || null);
   const [selectedMemberFallback, setSelectedMemberFallback] = useState(initialSession.selectedMemberFallback || null);
@@ -239,12 +396,137 @@ export default function App() {
   const [mediaFile, setMediaFile] = useState(null);
   const [uploading, setUploading] = useState(false);
 
+  useEffect(() => {
+    if (topSearchOpen && topSearchInputRef.current) {
+      topSearchInputRef.current.focus();
+    }
+  }, [topSearchOpen]);
+
+  useEffect(() => {
+    const onEsc = (e) => {
+      if (e.key === 'Escape') {
+        if (familyChatOpen) setFamilyChatOpen(false);
+        else if (topSearchOpen) setTopSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [topSearchOpen, familyChatOpen]);
+
+  useEffect(() => {
+    if (familyChatOpen) {
+      setChatMessages(loadFamilyChatMessages(activeFamilyTag));
+      setTimeout(() => {
+        chatInputRef.current?.focus();
+        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    }
+  }, [familyChatOpen, activeFamilyTag]);
+
+  useEffect(() => {
+    if (familyChatOpen) {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatMessages, familyChatOpen]);
+
+  const getMemberFamilyTag = (member) => {
+    const rel = member?.relation || '';
+    if (rel.includes('::')) return normalizeTag(rel.split('::')[1] || '');
+    return '';
+  };
+
+  const getCleanRelation = (member) => {
+    const rel = member?.relation || '';
+    return rel.split('::')[0] || 'Family Member';
+  };
+
+  const isGrandparentRole = (rel) => {
+    const base = (rel || '').split('::')[0].toLowerCase();
+    return ['grandfather', 'grandmother'].includes(base);
+  };
+
+  const decodeRowsWithSecret = async (rowsList, activeKey) => {
+    const nextMap = {};
+    for (const row of rowsList || []) {
+      if (isFamilyRegistryRow(row)) continue;
+      const cipherBlob =
+        row.encrypted_profile ||
+        (typeof row.special_date_description === 'string' &&
+        (row.special_date_description.startsWith(ENCRYPTED_PREFIX) ||
+          row.special_date_description.startsWith('FV_ENC_V1:'))
+          ? row.special_date_description
+          : null);
+
+      if (cipherBlob) {
+        const famTag = getMemberFamilyTag(row);
+        let decrypted = null;
+
+        if (activeKey) {
+          decrypted = await decryptMemberPayload(cipherBlob, activeKey, famTag);
+        }
+        if (!decrypted && row.is_public) {
+          decrypted = await decryptMemberPayload(cipherBlob, PUBLIC_DIRECTORY_KEY, famTag);
+        }
+        if (decrypted) {
+          nextMap[row.id] = decrypted;
+        }
+      }
+    }
+    setDecryptedMap(nextMap);
+  };
+
+  const applyDecryptedView = (row) => {
+    if (!row || isFamilyRegistryRow(row)) return row;
+    const encData = decryptedMap[row.id];
+    const hasEncryptedBlob =
+      Boolean(row.encrypted_profile) ||
+      (typeof row.special_date_description === 'string' &&
+        (row.special_date_description.startsWith(ENCRYPTED_PREFIX) ||
+          row.special_date_description.startsWith('FV_ENC_V1:')));
+
+    if (encData) {
+      return {
+        ...row,
+        full_name: encData.full_name ?? row.full_name,
+        father_name: encData.father_name ?? '',
+        mother_name: encData.mother_name ?? '',
+        birth_date: encData.birth_date ?? '',
+        favourite_colour: encData.favourite_colour ?? '',
+        favourite_food: encData.favourite_food ?? '',
+        favourite_dress: encData.favourite_dress ?? '',
+        creator_user_id: encData.creator_user_id ?? '',
+        special_date: encData.special_dates?.[0]?.date ?? '',
+        special_date_description: encData.special_dates?.length
+          ? `JSON_DATES:${JSON.stringify(encData.special_dates)}`
+          : '',
+        special_dates_list: encData.special_dates || [{ date: '', description: '' }]
+      };
+    }
+
+    if (hasEncryptedBlob) {
+      return {
+        ...row,
+        full_name: 'Encrypted Member',
+        father_name: 'Encrypted',
+        mother_name: 'Encrypted',
+        birth_date: '',
+        favourite_colour: 'Encrypted',
+        favourite_food: 'Encrypted',
+        favourite_dress: 'Encrypted',
+        special_date_description: ''
+      };
+    }
+
+    return row;
+  };
+
   const registeredFamilies = allRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
-  const members = allRows.filter((r) => !isFamilyRegistryRow(r));
+  const members = allRows.filter((r) => !isFamilyRegistryRow(r)).map(applyDecryptedView);
 
   const hydrateForUser = (userObj, keepSessionState = false) => {
     if (!userObj) {
       setSavedVaultProfiles([]);
+      setRecentSearches([]);
       setMemberIdInput('');
       setSecretKeyInput('');
       setActiveFamilyTag('');
@@ -253,30 +535,37 @@ export default function App() {
       setIsAuthorized(false);
       setLoggedInMemberId(null);
       setIsFamilyCreator(false);
+      setFamilyChatOpen(false);
+      setDecryptedMap({});
       return;
     }
 
     const userProfiles = loadUserVaultProfiles(userObj);
     const userCreds = loadUserVaultCredentials(userObj);
     setSavedVaultProfiles(userProfiles);
+    setRecentSearches(loadUserRecentSearches(userObj));
 
     if (!keepSessionState) {
-      setMemberIdInput(userCreds.memberId || '');
-      setSecretKeyInput(userCreds.secretKey || '');
+      setMemberIdInput('');
+      setSecretKeyInput('');
       setActiveFamilyTag(userCreds.familyTag || '');
       setFamilyName('Our Beloved Family');
       setFamilyAvatarUrl(userCreds.avatarUrl || '');
       setIsAuthorized(false);
       setLoggedInMemberId(null);
       setIsFamilyCreator(false);
+      setFamilyChatOpen(false);
       setSelectedMemberId(null);
       setSelectedMemberFallback(null);
       setCongratsData(null);
       setViewMode('list');
       setActiveSection('home');
+    } else if (!initialSession.isAuthorized) {
+      setMemberIdInput('');
+      setSecretKeyInput('');
     } else {
-      setMemberIdInput(userCreds.memberId || '');
-      setSecretKeyInput(userCreds.secretKey || '');
+      setMemberIdInput(initialSession.memberIdInput || userCreds.memberId || '');
+      setSecretKeyInput(initialSession.secretKeyInput || userCreds.secretKey || '');
     }
   };
 
@@ -298,7 +587,9 @@ export default function App() {
             activeFamilyTag,
             selectedMemberId,
             selectedMemberFallback,
-            viewMode
+            viewMode,
+            memberIdInput,
+            secretKeyInput
           })
         );
       }
@@ -316,7 +607,9 @@ export default function App() {
     activeFamilyTag,
     selectedMemberId,
     selectedMemberFallback,
-    viewMode
+    viewMode,
+    memberIdInput,
+    secretKeyInput
   ]);
 
   useEffect(() => {
@@ -325,9 +618,15 @@ export default function App() {
         initialSession.currentUser &&
         getUserScopeKey(initialSession.currentUser) === getUserScopeKey(currentUser);
       hydrateForUser(currentUser, Boolean(sameAsInitialUser));
-      fetchData();
+      fetchData(Boolean(sameAsInitialUser) ? initialSession.secretKeyInput || null : null);
     }
   }, [currentUser?.id, currentUser?.username]);
+
+  useEffect(() => {
+    if (allRows.length > 0) {
+      decodeRowsWithSecret(allRows, secretKeyInput);
+    }
+  }, [allRows, secretKeyInput]);
 
   useEffect(() => {
     if (viewMode === 'edit_profile' && selectedMemberId && members.length > 0 && !memberForm.full_name) {
@@ -385,13 +684,16 @@ export default function App() {
     }
   };
 
-  const fetchData = async () => {
+  const fetchData = async (overrideKey = null) => {
     try {
       const { data: rowsData } = await supabase
         .from('family_members')
         .select('*')
         .order('created_at', { ascending: false });
-      if (rowsData) setAllRows(rowsData);
+      if (rowsData) {
+        setAllRows(rowsData);
+        await decodeRowsWithSecret(rowsData, overrideKey !== null ? overrideKey : secretKeyInput);
+      }
 
       const { data: memoriesData } = await supabase
         .from('family_memories')
@@ -405,6 +707,61 @@ export default function App() {
     }
   };
 
+  const insertEncryptedMemberRow = async (plainFields, baseMeta, keyToUse, famTag) => {
+    const effectiveKey = baseMeta?.is_public ? PUBLIC_DIRECTORY_KEY : keyToUse;
+    const cipherText = await encryptMemberPayload(plainFields, effectiveKey, famTag);
+    const safeRow = {
+      ...baseMeta,
+      full_name: cipherText ? 'Encrypted Member' : plainFields.full_name,
+      father_name: cipherText ? null : plainFields.father_name || '',
+      mother_name: cipherText ? null : plainFields.mother_name || '',
+      birth_date: cipherText ? null : plainFields.birth_date || null,
+      favourite_colour: cipherText ? null : plainFields.favourite_colour || null,
+      favourite_food: cipherText ? null : plainFields.favourite_food || null,
+      favourite_dress: cipherText ? null : plainFields.favourite_dress || null,
+      special_date: cipherText ? null : plainFields.special_dates?.[0]?.date || null,
+      special_date_description: cipherText || null,
+      encrypted_profile: cipherText || null
+    };
+
+    const { data, error } = await supabase.from('family_members').insert([safeRow]).select();
+    if (error && error.message?.toLowerCase().includes('encrypted_profile')) {
+      const { encrypted_profile, ...fallbackRow } = safeRow;
+      return supabase.from('family_members').insert([fallbackRow]).select();
+    }
+    return { data, error };
+  };
+
+  const updateEncryptedMemberRow = async (rowId, plainFields, baseMeta, keyToUse, famTag) => {
+    const effectiveKey = baseMeta?.is_public ? PUBLIC_DIRECTORY_KEY : keyToUse;
+    const cipherText = await encryptMemberPayload(plainFields, effectiveKey, famTag);
+    const safePayload = {
+      ...baseMeta,
+      full_name: cipherText ? 'Encrypted Member' : plainFields.full_name,
+      father_name: cipherText ? null : plainFields.father_name || '',
+      mother_name: cipherText ? null : plainFields.mother_name || '',
+      birth_date: cipherText ? null : plainFields.birth_date || null,
+      favourite_colour: cipherText ? null : plainFields.favourite_colour || null,
+      favourite_food: cipherText ? null : plainFields.favourite_food || null,
+      favourite_dress: cipherText ? null : plainFields.favourite_dress || null,
+      special_date: cipherText ? null : plainFields.special_dates?.[0]?.date || null,
+      special_date_description: cipherText || null,
+      encrypted_profile: cipherText || null
+    };
+
+    const { data, error } = await supabase
+      .from('family_members')
+      .update(safePayload)
+      .eq('id', rowId)
+      .select();
+
+    if (error && error.message?.toLowerCase().includes('encrypted_profile')) {
+      const { encrypted_profile, ...fallbackPayload } = safePayload;
+      return supabase.from('family_members').update(fallbackPayload).eq('id', rowId).select();
+    }
+    return { data, error };
+  };
+
   if (!currentUser) {
     return (
       <LoginPage
@@ -415,22 +772,6 @@ export default function App() {
       />
     );
   }
-
-  const getMemberFamilyTag = (member) => {
-    const rel = member?.relation || '';
-    if (rel.includes('::')) return normalizeTag(rel.split('::')[1] || '');
-    return '';
-  };
-
-  const getCleanRelation = (member) => {
-    const rel = member?.relation || '';
-    return rel.split('::')[0] || 'Family Member';
-  };
-
-  const isGrandparentRole = (rel) => {
-    const base = (rel || '').split('::')[0].toLowerCase();
-    return ['grandfather', 'grandmother'].includes(base);
-  };
 
   const activeFamilyMembers = isAuthorized && activeFamilyTag
     ? members
@@ -458,7 +799,10 @@ export default function App() {
         ? activeFamilyMembers.find((m) => m.id === selectedMemberId)
         : publicDirectoryMembers.find((m) => m.id === selectedMemberId)) ||
       (selectedMemberFallback
-        ? { ...selectedMemberFallback, relation: getCleanRelation(selectedMemberFallback) }
+        ? applyDecryptedView({
+            ...selectedMemberFallback,
+            relation: getCleanRelation(selectedMemberFallback)
+          })
         : null)
     : null;
 
@@ -468,7 +812,45 @@ export default function App() {
     return member.id === loggedInMemberId;
   };
 
+  const handleOpenFamilyChat = () => {
+    if (!isAuthorized) return;
+    setChatMessages(loadFamilyChatMessages(activeFamilyTag));
+    setFamilyChatOpen(true);
+  };
+
+  const handleSendChatMessage = (e) => {
+    e.preventDefault();
+    const text = chatMessageInput.trim();
+    if (!text || !isAuthorized) return;
+
+    const senderRec = activeFamilyMembers.find((m) => m.id === loggedInMemberId);
+    const senderName =
+      senderRec?.full_name ||
+      currentUser?.full_name ||
+      currentUser?.name ||
+      currentUser?.username ||
+      'Family Member';
+
+    const newMsg = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      senderId: loggedInMemberId || currentUser?.id || currentUser?.username,
+      senderName,
+      senderAvatar: senderRec?.avatar_url || currentUser?.avatar_url || '',
+      text,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+
+    const nextList = [...chatMessages, newMsg];
+    setChatMessages(nextList);
+    saveFamilyChatMessages(activeFamilyTag, nextList);
+    setChatMessageInput('');
+  };
+
   const handleGlobalBack = async () => {
+    if (familyChatOpen) {
+      setFamilyChatOpen(false);
+      return;
+    }
     if (viewMode === 'edit_profile') {
       setEditSavedNotice('');
       await fetchData();
@@ -486,6 +868,7 @@ export default function App() {
       setLoggedInMemberId(null);
       setIsFamilyCreator(false);
       setActiveFamilyTag('');
+      setSecretKeyInput('');
       setSelectedMemberId(null);
       setSelectedMemberFallback(null);
       setViewMode('list');
@@ -499,6 +882,42 @@ export default function App() {
     }
   };
 
+  const handleSignOutAction = () => {
+    setDrawerOpen(false);
+    setTopSearchOpen(false);
+    setFamilyChatOpen(false);
+    setCurrentUser(null);
+    setIsAuthorized(false);
+    setLoggedInMemberId(null);
+    setIsFamilyCreator(false);
+    setActiveFamilyTag('');
+    setSecretKeyInput('');
+    setMemberIdInput('');
+    setSelectedMemberId(null);
+    setSelectedMemberFallback(null);
+    setViewMode('list');
+    setDecryptedMap({});
+    localStorage.removeItem(SESSION_KEY);
+  };
+
+  const handleSelectNavSection = (sec) => {
+    setDrawerOpen(false);
+    setFamilyChatOpen(false);
+    setActiveSection(sec);
+    setSelectedMemberId(null);
+    setSelectedMemberFallback(null);
+    setViewMode('list');
+    setFamRegSuccess('');
+    setFamRegError('');
+    setRegError('');
+    setVaultError('');
+    if (sec === 'enter_family' && !isAuthorized) {
+      setMemberIdInput('');
+      setSecretKeyInput('');
+    }
+    fetchData();
+  };
+
   const handleFamilyRegistrationSubmit = async (e) => {
     e.preventDefault();
     setFamRegError('');
@@ -507,10 +926,19 @@ export default function App() {
     const cleanName = famRegName.trim();
     const cleanKey = famRegSecretKey.trim();
 
-    if (!cleanName) return setFamRegError('Please enter a Family Name.');
-    if (cleanKey.length !== 5) return setFamRegError('Family Secret Key must be exactly 5 characters.');
+    if (!famAvatarFile) {
+      return setFamRegError('Please upload a Profile Picture.');
+    }
+    if (!cleanName) {
+      return setFamRegError('Please enter a Family Name.');
+    }
+    if (!isValidStrongSecretKey(cleanKey)) {
+      return setFamRegError(
+        'Family Secret Key must be exactly 10 characters and include at least one letter, one number, and one special character.'
+      );
+    }
 
-    const latestRows = await fetchData();
+    const latestRows = await fetchData(cleanKey);
     const latestFamilies = latestRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
     const creatorIdentifier = String(currentUser.id || currentUser.username);
 
@@ -534,26 +962,24 @@ export default function App() {
       (f) => f.uniquenessHash === uniquenessHash || f.secretHash === vaultSecretHash
     );
     if (duplicateKey) {
-      return setFamRegError('This Secret Key is already in use. Every family must have its own unique Secret Key.');
+      return setFamRegError('Please choose a unique secret key.');
     }
 
     let uploadedAvatarUrl = '';
-    if (famAvatarFile) {
-      try {
-        const fileExt = famAvatarFile.name.split('.').pop();
-        const fileName = `family-${newTag}-${Date.now()}.${fileExt}`;
-        const { error: uploadErr } = await supabase.storage
-          .from('kinvault-media')
-          .upload(fileName, famAvatarFile, { cacheControl: '0', upsert: true });
-        if (!uploadErr) {
-          const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
-          uploadedAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-        } else {
-          uploadedAvatarUrl = await fileToDataUrl(famAvatarFile);
-        }
-      } catch {
+    try {
+      const fileExt = famAvatarFile.name.split('.').pop();
+      const fileName = `family-${newTag}-${Date.now()}.${fileExt}`;
+      const { error: uploadErr } = await supabase.storage
+        .from('kinvault-media')
+        .upload(fileName, famAvatarFile, { cacheControl: '0', upsert: true });
+      if (!uploadErr) {
+        const { data: urlData } = supabase.storage.from('kinvault-media').getPublicUrl(fileName);
+        uploadedAvatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+      } else {
         uploadedAvatarUrl = await fileToDataUrl(famAvatarFile);
       }
+    } catch {
+      uploadedAvatarUrl = await fileToDataUrl(famAvatarFile);
     }
 
     const { error: regInsertErr } = await supabase.from('family_members').insert([
@@ -573,21 +999,19 @@ export default function App() {
       return setFamRegError('Family registration failed: ' + regInsertErr.message);
     }
 
-    await fetchData();
-    setSecretKeyInput(cleanKey);
-    persistVaultCredentials(memberIdInput, cleanKey, cleanName, newTag, uploadedAvatarUrl);
+    await fetchData(cleanKey);
 
     setFamilyName(cleanName);
     setFamilyAvatarUrl(uploadedAvatarUrl);
     setActiveFamilyTag(newTag);
     setIsFamilyCreator(true);
-    setRegForm((prev) => ({ ...prev, family_tag: newTag, family_secret_key: cleanKey }));
+    setRegForm((prev) => ({ ...prev, family_tag: newTag, family_secret_key: '' }));
     setFamRegName('');
     setFamRegSecretKey('');
     setFamAvatarFile(null);
-    setFamRegSuccess(
-      `Family "${cleanName}" registered! Now go to Member Registration to create your Member ID.`
-    );
+
+    const formattedFamilyTitle = /family$/i.test(cleanName) ? cleanName : `${cleanName} Family`;
+    setFamRegSuccess(`You are the admin of "${formattedFamilyTitle}".`);
   };
 
   const handleMemberRegistrationSubmit = async (e) => {
@@ -595,28 +1019,30 @@ export default function App() {
     setRegError('');
     setRegistering(true);
 
-    const latestRows = await fetchData();
+    const enteredKey = (regForm.family_secret_key || '').trim();
+    const latestRows = await fetchData(enteredKey || null);
     const latestFamilies = latestRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
 
-    const chosenTag = normalizeTag(regForm.family_tag || activeFamilyTag || latestFamilies[0]?.tag || '');
-    const matchedFamilyObj = latestFamilies.find((f) => f.tag === chosenTag);
+    if (!enteredKey) {
+      setRegistering(false);
+      return setRegError('Please enter the Family Secret Key shared by your family creator.');
+    }
+
+    let matchedFamilyObj = null;
+    for (const fam of latestFamilies) {
+      const candidateHash = await hashSecretKeyPBKDF2(enteredKey, fam.tag);
+      if (candidateHash === fam.secretHash) {
+        matchedFamilyObj = fam;
+        break;
+      }
+    }
 
     if (!matchedFamilyObj) {
       setRegistering(false);
-      return setRegError('Family not found. Only the family creator can register the family first.');
+      return setRegError('Invalid Family Secret Key! No matching family found.');
     }
 
-    const enteredKey = (regForm.family_secret_key || '').trim();
-    if (enteredKey.length !== 5) {
-      setRegistering(false);
-      return setRegError('Please enter the 5-character Family Secret Key shared by your family creator.');
-    }
-
-    const enteredHash = await hashSecretKeyPBKDF2(enteredKey, matchedFamilyObj.tag);
-    if (enteredHash !== matchedFamilyObj.secretHash) {
-      setRegistering(false);
-      return setRegError('Invalid Family Secret Key! You must provide the exact Secret Key of this family.');
-    }
+    const chosenTag = matchedFamilyObj.tag;
 
     let finalAvatarUrl = '';
     if (regAvatarFile) {
@@ -634,29 +1060,34 @@ export default function App() {
     const generatedCode = generateUniqueMemberId();
     const cleanUsername = (regForm.username || currentUser.username || '').trim().replace(/^@/, '');
     const cleanName = regForm.full_name.trim();
-    const displayWithUsername = cleanUsername ? `${cleanName} (@${cleanUsername})` : cleanName;
+    const creatorTagId = String(currentUser.id || currentUser.username);
 
-    const payload = {
-      full_name: displayWithUsername,
-      relation: `Family Member::${chosenTag}`,
-      gender: 'Male',
+    const plainFields = {
+      full_name: cleanName,
       father_name: regForm.father_name.trim(),
       mother_name: regForm.mother_name.trim(),
-      birth_date: regForm.birth_date || null,
+      birth_date: regForm.birth_date || '',
+      favourite_colour: '',
+      favourite_food: '',
+      favourite_dress: '',
+      special_dates: [],
+      creator_user_id: creatorTagId
+    };
+
+    const baseMeta = {
+      relation: `Family Member::${chosenTag}`,
+      gender: 'Male',
       member_code: generatedCode,
       is_public: false,
       avatar_url: finalAvatarUrl
     };
 
-    const { error } = await supabase.from('family_members').insert([payload]);
+    const { error } = await insertEncryptedMemberRow(plainFields, baseMeta, enteredKey, chosenTag);
     setRegistering(false);
     if (error) return setRegError('Registration failed: ' + error.message);
 
-    await fetchData();
     setActiveFamilyTag(chosenTag);
-    setMemberIdInput(generatedCode);
-    setSecretKeyInput(enteredKey);
-    persistVaultCredentials(generatedCode, enteredKey, cleanName, chosenTag, matchedFamilyObj.avatarUrl || '');
+    await fetchData(enteredKey);
     setCongratsData({
       name: cleanName,
       username: cleanUsername,
@@ -681,7 +1112,7 @@ export default function App() {
       return setVaultError('Please enter both your Family Secret Key and Member ID.');
     }
 
-    const latestRows = await fetchData();
+    const latestRows = await fetchData(cleanedKey);
     const latestFamilies = latestRows.filter(isFamilyRegistryRow).map(parseFamilyRegistryRow);
     const latestMembers = latestRows.filter((r) => !isFamilyRegistryRow(r));
 
@@ -705,7 +1136,32 @@ export default function App() {
     const activeAccountId = String(currentUser.id || currentUser.username);
     const creatorCheck = matchedFamObj.creatorUserId === activeAccountId;
 
-    persistVaultCredentials(cleanedCode, cleanedKey, matchedMember.full_name, memberFamTag, matchedFamObj.avatarUrl || '');
+    const decodedMember =
+      (await decryptMemberPayload(
+        matchedMember.encrypted_profile || matchedMember.special_date_description,
+        cleanedKey,
+        memberFamTag
+      )) || {};
+
+    const existingCreds = loadUserVaultCredentials(currentUser);
+    const alreadySavedSame =
+      existingCreds.memberId === cleanedCode && existingCreds.secretKey === cleanedKey;
+
+    if (!alreadySavedSame) {
+      const allowSave = window.confirm(
+        'Do you give permission to save your Member ID and Family Secret Key on this device so you can fill them later with your permission?'
+      );
+      if (allowSave) {
+        persistVaultCredentials(
+          cleanedCode,
+          cleanedKey,
+          decodedMember.full_name || matchedMember.full_name,
+          memberFamTag,
+          matchedFamObj.avatarUrl || ''
+        );
+      }
+    }
+
     setActiveFamilyTag(memberFamTag);
     setFamilyName(matchedFamObj.name);
     setFamilyAvatarUrl(matchedFamObj.avatarUrl || '');
@@ -770,7 +1226,9 @@ export default function App() {
     e.preventDefault();
     if (!isFamilyCreator || !activeFamilyTag) return;
     const cleanNewKey = newSecretKey.trim();
-    if (cleanNewKey.length !== 5) return alert('Secret key must be exactly 5 characters.');
+    if (!isValidStrongSecretKey(cleanNewKey)) {
+      return alert('Secret key must be 10 characters and include at least 1 letter, 1 number, and 1 special character.');
+    }
 
     const newVaultHash = await hashSecretKeyPBKDF2(cleanNewKey, activeFamilyTag);
     const newUniquenessHash = await computeKeyUniquenessFingerprint(cleanNewKey);
@@ -779,7 +1237,7 @@ export default function App() {
       (f) => f.tag !== activeFamilyTag && (f.uniquenessHash === newUniquenessHash || f.secretHash === newVaultHash)
     );
     if (duplicateKey) {
-      return alert('This Secret Key is already used by another family. Please choose a unique 5-character key.');
+      return alert('Please choose a unique secret key.');
     }
 
     const regRow = allRows.find((r) => isFamilyRegistryRow(r) && normalizeTag(r.relation.split('::')[1]) === activeFamilyTag);
@@ -788,11 +1246,26 @@ export default function App() {
         .from('family_members')
         .update({ member_code: `${newVaultHash}||${newUniquenessHash}` })
         .eq('id', regRow.id);
-      await fetchData();
     }
 
-    persistVaultCredentials(memberIdInput, cleanNewKey, familyName, activeFamilyTag, familyAvatarUrl);
+    const famRawMembers = allRows.filter((r) => !isFamilyRegistryRow(r) && getMemberFamilyTag(r) === activeFamilyTag);
+    for (const rawM of famRawMembers) {
+      const existingPlain = decryptedMap[rawM.id];
+      if (existingPlain) {
+        const meta = {
+          relation: rawM.relation,
+          gender: rawM.gender,
+          member_code: rawM.member_code,
+          is_public: rawM.is_public,
+          avatar_url: rawM.avatar_url
+        };
+        await updateEncryptedMemberRow(rawM.id, existingPlain, meta, cleanNewKey, activeFamilyTag);
+      }
+    }
+
     setSecretKeyInput(cleanNewKey);
+    await fetchData(cleanNewKey);
+    persistVaultCredentials(memberIdInput, cleanNewKey, familyName, activeFamilyTag, familyAvatarUrl);
     setNewSecretKey('');
     setKeySavedMsg(true);
     setTimeout(() => setKeySavedMsg(false), 2500);
@@ -825,7 +1298,7 @@ export default function App() {
     setSelectedMemberFallback(updatedObj);
     setShowPicturesPanel(true);
     setViewMode('details');
-    setAllRows(allRows.map((m) => (m.id === rawRow.id ? updatedObj : m)));
+    setAllRows(allRows.map((m) => (m.id === rawRow.id ? { ...m, views_count: nextViews } : m)));
     await supabase.from('family_members').update({ views_count: nextViews }).eq('id', rawRow.id);
   };
 
@@ -870,24 +1343,26 @@ export default function App() {
     }
 
     const cleanedDates = specialDatesList.filter((item) => item.date.trim() || item.description.trim());
-    const payload = {
+    const plainFields = {
       full_name: memberForm.full_name,
-      relation: `${grandparentRolePreset}::${activeFamilyTag}`,
-      gender: grandparentRolePreset === 'Grandmother' ? 'Female' : 'Male',
       father_name: memberForm.father_name,
       mother_name: memberForm.mother_name,
-      birth_date: memberForm.birth_date || null,
-      special_date: cleanedDates[0]?.date || null,
-      special_date_description: cleanedDates.length > 0 ? `JSON_DATES:${JSON.stringify(cleanedDates)}` : null,
-      favourite_colour: memberForm.favourite_colour || null,
-      favourite_food: memberForm.favourite_food || null,
-      favourite_dress: memberForm.favourite_dress || null,
+      birth_date: memberForm.birth_date || '',
+      favourite_colour: memberForm.favourite_colour || '',
+      favourite_food: memberForm.favourite_food || '',
+      favourite_dress: memberForm.favourite_dress || '',
+      special_dates: cleanedDates
+    };
+
+    const baseMeta = {
+      relation: `${grandparentRolePreset}::${activeFamilyTag}`,
+      gender: grandparentRolePreset === 'Grandmother' ? 'Female' : 'Male',
       member_code: generateUniqueMemberId(),
       is_public: false,
       avatar_url: finalAvatarUrl
     };
 
-    const { error } = await supabase.from('family_members').insert([payload]);
+    const { error } = await insertEncryptedMemberRow(plainFields, baseMeta, secretKeyInput, activeFamilyTag);
     setSavingMember(false);
     if (!error) {
       setAvatarFile(null);
@@ -951,44 +1426,55 @@ export default function App() {
     }
 
     const cleanedDates = specialDatesList.filter((item) => item.date.trim() || item.description.trim());
-    const primaryDate = cleanedDates[0]?.date || null;
-    const encodedDates = cleanedDates.length > 0 ? `JSON_DATES:${JSON.stringify(cleanedDates)}` : null;
     const nextPublicState = isGrandparentRole(rawSelected.relation) ? false : Boolean(memberForm.is_public);
+    const famTag = getMemberFamilyTag(rawSelected) || activeFamilyTag;
 
-    const payload = {
+    const plainFields = {
       full_name: memberForm.full_name,
       father_name: memberForm.father_name,
       mother_name: memberForm.mother_name,
-      birth_date: memberForm.birth_date || null,
-      special_date: primaryDate,
-      special_date_description: encodedDates,
-      favourite_colour: memberForm.favourite_colour || null,
-      favourite_food: memberForm.favourite_food || null,
-      favourite_dress: memberForm.favourite_dress || null,
+      birth_date: memberForm.birth_date || '',
+      favourite_colour: memberForm.favourite_colour || '',
+      favourite_food: memberForm.favourite_food || '',
+      favourite_dress: memberForm.favourite_dress || '',
+      special_dates: cleanedDates,
+      creator_user_id: rawSelected.creator_user_id || ''
+    };
+
+    const metaFields = {
       is_public: nextPublicState,
       avatar_url: finalAvatarUrl
     };
 
-    const { data: updatedRows, error } = await supabase
-      .from('family_members')
-      .update(payload)
-      .eq('id', rawSelected.id)
-      .select();
+    const { error } = await updateEncryptedMemberRow(
+      rawSelected.id,
+      plainFields,
+      metaFields,
+      secretKeyInput,
+      famTag
+    );
 
     setSavingMember(false);
 
-    const mergedRecord = {
+    setDecryptedMap((prev) => ({
+      ...prev,
+      [rawSelected.id]: plainFields
+    }));
+
+    const mergedDisplayRecord = {
       ...rawSelected,
-      ...(updatedRows?.[0] || {}),
-      ...payload,
-      avatar_url: finalAvatarUrl
+      ...plainFields,
+      ...metaFields,
+      special_date: cleanedDates[0]?.date || '',
+      special_date_description: cleanedDates.length > 0 ? `JSON_DATES:${JSON.stringify(cleanedDates)}` : '',
+      special_dates_list: cleanedDates
     };
 
-    setMemberForm((prev) => ({ ...prev, ...payload, avatar_url: finalAvatarUrl }));
-    setSelectedMemberFallback(mergedRecord);
-    setAllRows((prev) => prev.map((m) => (m.id === rawSelected.id ? mergedRecord : m)));
+    setMemberForm((prev) => ({ ...prev, ...plainFields, ...metaFields }));
+    setSelectedMemberFallback(mergedDisplayRecord);
     setAvatarFile(null);
-    setEditSavedNotice(error ? `Saved locally (DB note: ${error.message})` : 'Successfully updated!');
+    await fetchData();
+    setEditSavedNotice(error ? `Saved locally (DB note: ${error.message})` : 'Successfully updated & encrypted!');
   };
 
   const handleUploadMemory = async (e, targetMemberId = null) => {
@@ -1053,17 +1539,176 @@ export default function App() {
   const resolvedDisplayName =
     currentUser?.full_name || currentUser?.name || currentUser?.username || 'Member';
 
+  const currentMemberRecord =
+    members.find((m) => m.id === loggedInMemberId) ||
+    activeFamilyMembers.find((m) => m.id === loggedInMemberId) ||
+    null;
+
+  const userAvatarSrc =
+    currentUser?.avatar_url ||
+    currentUser?.avatarUrl ||
+    currentMemberRecord?.avatar_url ||
+    savedVaultProfiles.find((p) => p.memberId === memberIdInput)?.avatarUrl ||
+    '';
+
+  const lampAccentColor = `hsl(${currentHue} calc(35% + ${currentAlpha} * 65%) calc(52% + ${currentAlpha} * 22%))`;
+  const lampGlowColor = `hsl(${currentHue} calc(40% + ${currentAlpha} * 60%) 60% / calc(0.35 + ${currentAlpha} * 0.45))`;
+  const dynamicBorderColor = `hsl(${currentHue} calc(${currentAlpha} * 60%) 70% / calc(0.14 + ${currentAlpha} * 0.2))`;
+  const dynamicShellBackground = `radial-gradient(
+    900px 680px at 22% 18%,
+    hsl(${currentHue} calc(${currentAlpha} * 55%) calc(8% + ${currentAlpha} * 12%)),
+    transparent 70%
+  ), #07080a`;
+
+  const primaryDrawerItems = [
+    { id: 'home', label: 'Home / Public Profiles', icon: Home },
+    { id: 'family_registration', label: 'Family Registration', icon: Users },
+    { id: 'member_registration', label: 'Member Registration', icon: UserPlus },
+    { id: 'enter_family', label: 'Enter your family', icon: DoorOpen }
+  ];
+
+  const secondaryDrawerItems = [
+    { id: 'about', label: 'About SHIRU', icon: Info },
+    { id: 'concern', label: 'Family Concern', icon: HeartHandshake },
+    { id: 'settings', label: 'Settings', icon: Settings }
+  ];
+
+  const canGoBack =
+    familyChatOpen ||
+    viewMode !== 'list' ||
+    activeSection !== 'home' ||
+    (activeSection === 'enter_family' && isAuthorized);
+
+  const saveRecentSearchTerm = (term) => {
+    const clean = (term || '').trim();
+    if (!clean || !currentUser) return;
+    const next = [clean, ...recentSearches.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+    setRecentSearches(next);
+    try {
+      localStorage.setItem(`${RECENT_SEARCHES_PREFIX}_${getUserScopeKey(currentUser)}`, JSON.stringify(next));
+    } catch (e) {
+      console.warn(e);
+    }
+  };
+
+  const removeRecentSearchTerm = (term) => {
+    const next = recentSearches.filter((item) => item !== term);
+    setRecentSearches(next);
+    if (currentUser) {
+      try {
+        localStorage.setItem(`${RECENT_SEARCHES_PREFIX}_${getUserScopeKey(currentUser)}`, JSON.stringify(next));
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+  };
+
+  const clearAllRecentSearches = () => {
+    setRecentSearches([]);
+    if (currentUser) {
+      try {
+        localStorage.removeItem(`${RECENT_SEARCHES_PREFIX}_${getUserScopeKey(currentUser)}`);
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+  };
+
+  const handleTopSearchChange = (val) => {
+    setTopSearchText(val);
+    window.dispatchEvent(new CustomEvent('shiru-search-change', { detail: val }));
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = topSearchText.trim();
+    if (q) {
+      saveRecentSearchTerm(q);
+      handleTopSearchChange(q);
+      if (activeSection !== 'home' && activeSection !== 'enter_family') {
+        setActiveSection('home');
+        setViewMode('list');
+      }
+    }
+    setTopSearchOpen(false);
+  };
+
+  const normalizedQuery = topSearchText.trim().toLowerCase();
+
+  const searchableMembersPool = (() => {
+    const map = new Map();
+    publicDirectoryMembers.forEach((m) => map.set(m.id, { ...m, _sourceLabel: 'Public Profile' }));
+    if (isAuthorized) {
+      activeFamilyMembers.forEach((m) => map.set(m.id, { ...m, _sourceLabel: familyName || 'My Family' }));
+    }
+    return Array.from(map.values());
+  })();
+
+  const relatedMembers = normalizedQuery
+    ? searchableMembersPool
+        .filter((m) => {
+          const hay = [
+            m.full_name,
+            m.relation,
+            m.member_code,
+            m.favourite_colour,
+            m.favourite_food,
+            m.favourite_dress
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          return hay.includes(normalizedQuery);
+        })
+        .slice(0, 6)
+    : searchableMembersPool.slice(0, 4);
+
+  const quickNavOptions = [
+    { id: 'home', label: 'Home / Public Profiles', keywords: 'home public profiles feed directory', icon: Home },
+    { id: 'enter_family', label: 'Enter your family', keywords: 'enter family vault secret key member id', icon: DoorOpen },
+    { id: 'family_registration', label: 'Family Registration', keywords: 'create register new family', icon: Users },
+    { id: 'member_registration', label: 'Member Registration', keywords: 'join register member id', icon: UserPlus },
+    { id: 'settings', label: 'Settings', keywords: 'settings account password key', icon: Settings },
+    { id: 'about', label: 'About SHIRU', keywords: 'about shiru info', icon: Info },
+    { id: 'concern', label: 'Family Concern', keywords: 'concern privacy security safety', icon: HeartHandshake }
+  ];
+
+  const relatedPages = normalizedQuery
+    ? quickNavOptions.filter(
+        (opt) =>
+          opt.label.toLowerCase().includes(normalizedQuery) ||
+          opt.keywords.toLowerCase().includes(normalizedQuery)
+      )
+    : quickNavOptions.slice(0, 4);
+
   return (
     <>
       <style>{`
+        /* Global Borderless Text Inputs Across All Pages (Keeps Cards & Boxes Intact) */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+        textarea,
+        select,
+        .shiru-lamp-input,
+        .shiru-lamp-input:focus,
+        .shiru-lamp-input:hover,
+        .shiru-msg-input,
+        .shiru-msg-input:focus,
+        .shiru-search-modal-input,
+        .shiru-search-modal-input:focus {
+          border: none !important;
+          outline: none !important;
+          box-shadow: none !important;
+        }
+
         .fv-legal-card {
           background-color: #1c1c21;
-          border: 1px solid #32323a;
+          border: 1px solid var(--accent, #52525b);
           border-radius: 16px;
           padding: 28px 32px;
           line-height: 1.7;
           text-align: left;
           color: #ffffff;
+          transition: border-color 0.7s ease;
         }
         .fv-legal-card p {
           color: #e4e4e7;
@@ -1079,78 +1724,777 @@ export default function App() {
           text-align: left;
           color: #e4e4e7;
         }
+        .shiru-top-trigger {
+          position: fixed;
+          top: 14px;
+          left: 16px;
+          height: 38px;
+          z-index: 1100;
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          background: transparent !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 0;
+        }
+        .shiru-menu-icon-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 38px;
+          height: 38px;
+          border-radius: 10px;
+          border: 1px solid var(--accent, rgba(255, 255, 255, 0.25)) !important;
+          background: linear-gradient(180deg, #1b1e23 0%, #0b0d10 100%) !important;
+          color: #ffffff !important;
+          cursor: pointer;
+          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55) !important;
+          transition: border-color 0.3s ease, transform 0.15s ease;
+        }
+        .shiru-menu-icon-btn:hover {
+          transform: scale(1.03);
+        }
+        .shiru-top-brand {
+          font-size: 18px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: #ffffff !important;
+          background: transparent !important;
+          border: none !important;
+          padding: 0;
+          box-shadow: none !important;
+          user-select: none;
+        }
+        .shiru-top-right-bar {
+          position: fixed;
+          top: 14px;
+          right: 16px;
+          height: 38px;
+          z-index: 1100;
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          background: transparent !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 0;
+        }
+        .shiru-search-icon-btn,
+        .shiru-search-icon-btn:hover,
+        .shiru-search-icon-btn:focus {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 34px;
+          height: 34px;
+          background: transparent !important;
+          background-color: transparent !important;
+          border: none !important;
+          outline: none !important;
+          box-shadow: none !important;
+          color: #ffffff !important;
+          cursor: pointer;
+          padding: 0;
+        }
+        .shiru-search-overlay-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 1250;
+          background: rgba(5, 6, 8, 0.78);
+          backdrop-filter: blur(8px);
+          display: flex;
+          align-items: flex-start;
+          justify-content: center;
+          padding: 72px 16px 24px;
+        }
+        .shiru-search-modal {
+          width: 100%;
+          max-width: 560px;
+          background: linear-gradient(180deg, #16181d 0%, #0b0c0f 100%) !important;
+          border: 1px solid var(--accent, rgba(255, 255, 255, 0.25)) !important;
+          border-radius: 18px;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85) !important;
+          overflow: hidden;
+          color: #ffffff;
+        }
+        .shiru-search-modal-header {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 14px 16px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .shiru-search-modal-input {
+          flex: 1;
+          background: transparent !important;
+          color: #ffffff !important;
+          font-size: 15px;
+          font-weight: 500;
+        }
+        .shiru-search-modal-input::placeholder {
+          color: #a1a1aa;
+        }
+        .shiru-search-body {
+          max-height: 68vh;
+          overflow-y: auto;
+          padding: 14px 16px 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        .shiru-search-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 11px;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          background: rgba(255, 255, 255, 0.05);
+          color: #ffffff;
+          font-size: 12.5px;
+          cursor: pointer;
+          transition: background 0.16s ease, border-color 0.16s ease;
+        }
+        .shiru-search-chip:hover {
+          background: rgba(255, 255, 255, 0.12);
+          border-color: var(--accent, rgba(255, 255, 255, 0.4));
+        }
+        .shiru-search-result-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          width: 100%;
+          padding: 9px 11px;
+          border-radius: 11px;
+          border: 1px solid transparent;
+          background: rgba(255, 255, 255, 0.03);
+          color: #ffffff;
+          text-align: left;
+          cursor: pointer;
+          transition: background 0.16s ease, border-color 0.16s ease;
+        }
+        .shiru-search-result-row:hover {
+          background: rgba(255, 255, 255, 0.09);
+          border-color: var(--accent, rgba(255, 255, 255, 0.3));
+        }
+        .shiru-top-avatar {
+          width: 36px;
+          height: 36px;
+          border-radius: 50%;
+          object-fit: cover;
+          flex-shrink: 0;
+          transition: border-color 0.4s ease, box-shadow 0.4s ease;
+        }
+        .shiru-top-avatar-fallback {
+          width: 36px;
+          height: 36px;
+          border-radius: 50%;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 13px;
+          font-weight: 700;
+          color: #ffffff !important;
+          background: #141519 !important;
+          flex-shrink: 0;
+          transition: border-color 0.4s ease, box-shadow 0.4s ease;
+        }
+        .shiru-open-chat-floating {
+          position: fixed;
+          top: 64px;
+          right: 16px;
+          z-index: 1095;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 13px;
+          border-radius: 999px;
+          background: linear-gradient(180deg, #1b1e25 0%, #0d0f13 100%) !important;
+          color: #ffffff !important;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.3s ease;
+        }
+        .shiru-open-chat-floating:hover {
+          transform: translateY(-1px);
+          background: linear-gradient(180deg, #242832 0%, #14171d 100%) !important;
+        }
+        .shiru-footer-clean {
+          margin-top: 72px;
+          padding-top: 28px;
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .shiru-footer-clean *,
+        .shiru-footer-clean button,
+        .shiru-footer-clean a,
+        .fv-main .shiru-footer-clean button,
+        .fv-main .shiru-footer-clean a,
+        footer,
+        footer *,
+        footer button,
+        footer a,
+        .fv-main footer button,
+        .fv-main footer a {
+          background: transparent !important;
+          background-color: transparent !important;
+          border: none !important;
+          border-top: none !important;
+          border-bottom: none !important;
+          border-left: none !important;
+          border-right: none !important;
+          outline: none !important;
+          box-shadow: none !important;
+        }
+        .shiru-drawer-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 1150;
+          background: rgba(0, 0, 0, 0.65);
+          backdrop-filter: blur(3px);
+        }
+        .shiru-slide-drawer {
+          position: fixed;
+          top: 0;
+          left: 0;
+          bottom: 0;
+          width: 280px;
+          max-width: 85vw;
+          z-index: 1200;
+          padding: 20px 16px;
+          background: linear-gradient(180deg, #121418 0%, #07080a 100%) !important;
+          border-right: 1px solid var(--accent, rgba(255, 255, 255, 0.25)) !important;
+          box-shadow: 12px 0 36px rgba(0, 0, 0, 0.85) !important;
+          transform: translateX(-100%);
+          transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.5s ease;
+          display: flex;
+          flex-direction: column;
+          overflow-y: auto;
+        }
+        .shiru-slide-drawer.open {
+          transform: translateX(0);
+        }
+        .shiru-drawer-nav-btn {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          border: 1px solid transparent;
+          background: transparent !important;
+          color: #e4e4e7 !important;
+          font-family: inherit;
+          font-size: 13.5px;
+          font-weight: 500;
+          text-align: left;
+          cursor: pointer;
+          transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+        }
+        .shiru-drawer-nav-btn:hover {
+          background: rgba(255, 255, 255, 0.08) !important;
+          color: #ffffff !important;
+        }
+        .shiru-drawer-nav-btn.active {
+          background: linear-gradient(180deg, #242830 0%, #121519 100%) !important;
+          border-color: var(--accent, rgba(255, 255, 255, 0.35)) !important;
+          color: #ffffff !important;
+          font-weight: 600;
+        }
+        .shiru-lamp-card {
+          border: 1.5px solid var(--lamp-accent) !important;
+          box-shadow: 0 0 24px var(--lamp-glow) !important;
+        }
+        .shiru-lamp-subbox {
+          border: 1.5px solid var(--lamp-accent) !important;
+          box-shadow: 0 0 12px var(--lamp-glow) !important;
+        }
+        .shiru-lamp-btn,
+        .shiru-lamp-btn:hover,
+        .shiru-lamp-btn:focus {
+          border: 1.5px solid var(--lamp-accent) !important;
+          box-shadow: 0 0 14px var(--lamp-glow) !important;
+        }
+        .shiru-messenger-box {
+          width: 100%;
+          min-height: 580px;
+          max-height: 74vh;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          background: linear-gradient(180deg, #16181d 0%, #0b0d11 100%) !important;
+          border: 2px solid var(--lamp-accent) !important;
+          box-shadow: 0 0 28px var(--lamp-glow) !important;
+          border-radius: 20px;
+          padding: 20px 22px 20px;
+          box-sizing: border-box;
+          transition: border-color 0.35s ease, box-shadow 0.35s ease;
+        }
+        .shiru-msg-input-wrap {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          background: #111318;
+          border: 1.5px solid var(--lamp-accent) !important;
+          box-shadow: 0 0 12px var(--lamp-glow) !important;
+          border-radius: 14px;
+          padding: 6px 8px 6px 14px;
+        }
+        .shiru-msg-input {
+          flex: 1;
+          background: transparent !important;
+          color: #ffffff !important;
+          font-size: 14px;
+        }
+        .shiru-msg-input::placeholder {
+          color: #a1a1aa;
+        }
         @media (max-width: 768px) {
-          .fv-shell {
-            flex-direction: column !important;
-          }
-          .fv-sidebar {
-            width: 100% !important;
-            min-width: 100% !important;
-            border-right: none !important;
-            border-bottom: 1px solid #2b2b32 !important;
-            padding: 16px !important;
-          }
           .fv-main {
-            padding: 20px 16px !important;
+            padding: 104px 16px 24px !important;
             max-width: 100% !important;
           }
           .fv-legal-card {
             padding: 20px 18px !important;
           }
+          .shiru-messenger-box {
+            min-height: 500px;
+            max-height: 70vh;
+            padding: 16px 14px 16px;
+          }
         }
       `}</style>
+
+      {/* Top-Left Fixed Menu Icon + SHIRU */}
+      <div className="shiru-top-trigger">
+        <button
+          type="button"
+          className="shiru-menu-icon-btn"
+          onClick={() => setDrawerOpen(true)}
+          aria-label="Open SHIRU menu"
+        >
+          <Menu size={20} />
+        </button>
+        <span className="shiru-top-brand">SHIRU</span>
+      </div>
+
+      {/* Top-Right Search Icon + Profile Picture */}
+      <div className="shiru-top-right-bar">
+        <button
+          type="button"
+          aria-label="Search"
+          onClick={() => setTopSearchOpen(true)}
+          className="shiru-search-icon-btn"
+        >
+          <Search size={19} color="#ffffff" />
+        </button>
+
+        {userAvatarSrc ? (
+          <img
+            src={userAvatarSrc}
+            alt={resolvedDisplayName}
+            className="shiru-top-avatar"
+            style={{
+              border: `2px solid ${lampAccentColor}`,
+              boxShadow: `0 0 12px ${lampGlowColor}`
+            }}
+          />
+        ) : (
+          <div
+            className="shiru-top-avatar-fallback"
+            aria-label={resolvedDisplayName}
+            style={{
+              border: `2px solid ${lampAccentColor}`,
+              boxShadow: `0 0 12px ${lampGlowColor}`
+            }}
+          >
+            {String(resolvedDisplayName).charAt(0).toUpperCase()}
+          </div>
+        )}
+      </div>
+
+      {/* Open family chat button positioned slightly lower directly beneath the profile picture */}
+      {isAuthorized && (
+        <button
+          type="button"
+          onClick={handleOpenFamilyChat}
+          className="shiru-open-chat-floating"
+          style={{
+            border: `1.5px solid ${lampAccentColor}`,
+            boxShadow: `0 0 12px ${lampGlowColor}`
+          }}
+        >
+          <MessageCircle size={13} color={lampAccentColor} />
+          <span>Open family chat</span>
+        </button>
+      )}
+
+      {/* Search Interface Overlay */}
+      {topSearchOpen && (
+        <div
+          className="shiru-search-overlay-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTopSearchOpen(false);
+          }}
+        >
+          <div className="shiru-search-modal" role="dialog" aria-label="Search SHIRU">
+            <form onSubmit={handleSearchSubmit} className="shiru-search-modal-header">
+              <Search size={18} color="#a1a1aa" />
+              <input
+                ref={topSearchInputRef}
+                type="text"
+                value={topSearchText}
+                onChange={(e) => handleTopSearchChange(e.target.value)}
+                placeholder="Search members, relations, favourites, or pages..."
+                className="shiru-search-modal-input"
+              />
+              {topSearchText && (
+                <button
+                  type="button"
+                  onClick={() => handleTopSearchChange('')}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#a1a1aa',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    padding: '2px 6px'
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Close search"
+                onClick={() => setTopSearchOpen(false)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(255,255,255,0.18)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#ffffff',
+                  cursor: 'pointer'
+                }}
+              >
+                <X size={15} />
+              </button>
+            </form>
+
+            <div className="shiru-search-body">
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#a1a1aa' }}>
+                    Recent Searches
+                  </span>
+                  {recentSearches.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearAllRecentSearches}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#a1a1aa',
+                        fontSize: '11.5px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Clear all
+                    </button>
+                  )}
+                </div>
+
+                {recentSearches.length > 0 ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {recentSearches.map((item) => (
+                      <div key={item} className="shiru-search-chip">
+                        <span
+                          onClick={() => {
+                            handleTopSearchChange(item);
+                            saveRecentSearchTerm(item);
+                            if (activeSection !== 'home' && activeSection !== 'enter_family') {
+                              setActiveSection('home');
+                              setViewMode('list');
+                            }
+                            setTopSearchOpen(false);
+                          }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                        >
+                          <Clock size={12} color="#a1a1aa" />
+                          <span>{item}</span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeRecentSearchTerm(item);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#a1a1aa',
+                            cursor: 'pointer',
+                            padding: 0,
+                            marginLeft: '2px'
+                          }}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '12.5px', color: '#71717a' }}>
+                    No recent searches yet.
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div style={{ fontSize: '11.5px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#a1a1aa', marginBottom: '8px' }}>
+                  {normalizedQuery ? 'Related Profiles & Members' : 'Suggested Profiles'}
+                </div>
+
+                {relatedMembers.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {relatedMembers.map((member) => (
+                      <button
+                        key={member.id}
+                        type="button"
+                        className="shiru-search-result-row"
+                        onClick={async () => {
+                          saveRecentSearchTerm(topSearchText || member.full_name);
+                          setTopSearchOpen(false);
+                          await handleOpenMemberProfile(member);
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                          {member.avatar_url ? (
+                            <img
+                              src={member.avatar_url}
+                              alt={member.full_name}
+                              style={{ width: '34px', height: '34px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: '34px',
+                                height: '34px',
+                                borderRadius: '50%',
+                                background: '#27272a',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                                flexShrink: 0
+                              }}
+                            >
+                              {String(member.full_name || 'M').charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {member.full_name}
+                            </div>
+                            <div style={{ fontSize: '11.5px', color: '#a1a1aa' }}>
+                              {member.relation} · {member._sourceLabel}
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowUpRight size={15} color="#a1a1aa" />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '12.5px', color: '#71717a' }}>
+                    No matching profiles found.
+                  </div>
+                )}
+              </div>
+
+              {relatedPages.length > 0 && (
+                <div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#a1a1aa', marginBottom: '8px' }}>
+                    {normalizedQuery ? 'Related Options' : 'Quick Navigation'}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {relatedPages.map((opt) => {
+                      const OptIcon = opt.icon;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className="shiru-search-result-row"
+                          onClick={() => {
+                            if (topSearchText.trim()) saveRecentSearchTerm(topSearchText.trim());
+                            setTopSearchOpen(false);
+                            handleSelectNavSection(opt.id);
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <OptIcon size={16} color="#e4e4e7" />
+                            <span style={{ fontSize: '13.5px', fontWeight: 500 }}>{opt.label}</span>
+                          </div>
+                          <ArrowUpRight size={15} color="#a1a1aa" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {drawerOpen && (
+        <div
+          className="shiru-drawer-backdrop"
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`shiru-slide-drawer ${drawerOpen ? 'open' : ''}`}
+        aria-label="SHIRU Menu"
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, letterSpacing: '0.06em', color: '#ffffff' }}>
+              SHIRU
+            </h2>
+            <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#ffffff', fontWeight: 600 }}>
+              {resolvedDisplayName}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Close menu"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '30px',
+              height: '30px',
+              borderRadius: '8px',
+              border: '1px solid rgba(255,255,255,0.2)',
+              background: 'rgba(255,255,255,0.05)',
+              color: '#ffffff',
+              cursor: 'pointer'
+            }}
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        <div style={{ marginTop: '12px' }}>
+          <button
+            type="button"
+            onClick={handleSignOutAction}
+            className="shiru-drawer-nav-btn"
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              padding: '8px 10px',
+              border: '1px solid rgba(255,255,255,0.25)',
+              color: '#ffffff'
+            }}
+          >
+            <LogOut size={15} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+
+        <hr style={{ border: 0, borderTop: '1px solid rgba(255,255,255,0.12)', margin: '14px 0' }} />
+
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+          {primaryDrawerItems.map((item) => {
+            const IconComp = item.icon;
+            const isSelected = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectNavSection(item.id)}
+                className={`shiru-drawer-nav-btn ${isSelected ? 'active' : ''}`}
+              >
+                <IconComp size={17} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <hr style={{ border: 0, borderTop: '1px solid rgba(255,255,255,0.12)', margin: '14px 0' }} />
+
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+          {secondaryDrawerItems.map((item) => {
+            const IconComp = item.icon;
+            const isSelected = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectNavSection(item.id)}
+                className={`shiru-drawer-nav-btn ${isSelected ? 'active' : ''}`}
+              >
+                <IconComp size={17} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div style={{ marginTop: 'auto', paddingTop: '16px' }}>
+          <button
+            type="button"
+            onClick={async () => {
+              setDrawerOpen(false);
+              if (canGoBack) {
+                await handleGlobalBack();
+              }
+            }}
+            className="shiru-drawer-nav-btn"
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              padding: '9px 12px',
+              border: '1px solid rgba(255,255,255,0.25)',
+              color: '#ffffff'
+            }}
+          >
+            <ArrowLeft size={16} />
+            <span>Back</span>
+          </button>
+        </div>
+      </aside>
 
       <div
         className="fv-shell"
         style={{
+          '--lamp-accent': lampAccentColor,
+          '--lamp-glow': lampGlowColor,
           display: 'flex',
           minHeight: '100vh',
-          backgroundColor: '#09090b',
+          background: dynamicShellBackground,
+          borderColor: dynamicBorderColor,
           color: '#ffffff',
-          fontFamily: 'system-ui, sans-serif'
+          fontFamily: 'system-ui, sans-serif',
+          transition: 'background 0.7s ease, border-color 0.7s ease'
         }}
       >
-        <Sidebar
-          activeSection={activeSection}
-          setActiveSection={(sec) => {
-            setActiveSection(sec);
-            setSelectedMemberId(null);
-            setSelectedMemberFallback(null);
-            setViewMode('list');
-            setFamRegSuccess('');
-            setFamRegError('');
-            setRegError('');
-            setVaultError('');
-            fetchData();
-          }}
-          isAuthorized={isAuthorized}
-          onLockVault={() => {
-            setIsAuthorized(false);
-            setLoggedInMemberId(null);
-            setIsFamilyCreator(false);
-            setActiveFamilyTag('');
-            setSelectedMemberId(null);
-            setSelectedMemberFallback(null);
-            setViewMode('list');
-            setActiveSection('home');
-          }}
-          onSignOut={() => {
-            setCurrentUser(null);
-            setIsAuthorized(false);
-            setLoggedInMemberId(null);
-            setIsFamilyCreator(false);
-            setActiveFamilyTag('');
-            setSelectedMemberId(null);
-            setSelectedMemberFallback(null);
-            setViewMode('list');
-            localStorage.removeItem(SESSION_KEY);
-          }}
-          onBack={handleGlobalBack}
-          displayName={resolvedDisplayName}
-          username={currentUser.username}
-          backTitle="Back"
-        />
-
         <main
           className="fv-main"
           style={{
@@ -1158,42 +2502,299 @@ export default function App() {
             display: 'flex',
             flexDirection: 'column',
             minHeight: '100vh',
-            padding: '28px 32px',
+            padding: '106px 32px 32px',
             maxWidth: '1100px',
+            margin: '0 auto',
+            width: '100%',
             boxSizing: 'border-box'
           }}
         >
           <div style={{ flex: 1 }}>
-            {reminders.length > 0 && activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
-              <div style={{ backgroundColor: '#1c1c21', border: '1px solid #52525b', borderRadius: '12px', padding: '14px 18px', marginBottom: '22px' }}>
+            {/* Messenger-like Family Chat Box + Back Button Outside at Bottom-Left of Card */}
+            {isAuthorized && familyChatOpen && (
+              <div style={{ width: '100%', maxWidth: '820px', margin: '22px auto 0' }}>
+                <div className="shiru-messenger-box" role="dialog" aria-label={`${familyName} Chat`}>
+                  {/* Top Header: Family Name */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      paddingBottom: '14px',
+                      borderBottom: `1px solid ${lampAccentColor}`
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                      {familyAvatarUrl ? (
+                        <img
+                          src={familyAvatarUrl}
+                          alt={familyName}
+                          style={{
+                            width: '44px',
+                            height: '44px',
+                            borderRadius: '50%',
+                            objectFit: 'cover',
+                            border: `2px solid ${lampAccentColor}`,
+                            boxShadow: `0 0 12px ${lampGlowColor}`,
+                            flexShrink: 0
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: '44px',
+                            height: '44px',
+                            borderRadius: '50%',
+                            background: '#161920',
+                            border: `2px solid ${lampAccentColor}`,
+                            boxShadow: `0 0 12px ${lampGlowColor}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0
+                          }}
+                        >
+                          <MessageCircle size={20} color={lampAccentColor} />
+                        </div>
+                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <h2
+                          style={{
+                            margin: 0,
+                            fontSize: '20px',
+                            fontWeight: 800,
+                            color: '#ffffff',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}
+                        >
+                          {familyName}
+                        </h2>
+                        <div style={{ fontSize: '12px', color: lampAccentColor, fontWeight: 600 }}>
+                          Family Chat · {activeFamilyMembers.length} Member(s)
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Messages Scroll Area */}
+                  <div
+                    style={{
+                      flex: 1,
+                      overflowY: 'auto',
+                      padding: '16px 4px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}
+                  >
+                    {chatMessages.length === 0 ? (
+                      <div
+                        style={{
+                          margin: 'auto',
+                          textAlign: 'center',
+                          color: '#a1a1aa',
+                          fontSize: '13.5px',
+                          padding: '24px'
+                        }}
+                      >
+                        No messages in <strong>{familyName}</strong> yet. Start the conversation below.
+                      </div>
+                    ) : (
+                      chatMessages.map((msg) => {
+                        const isMine =
+                          msg.senderId === (loggedInMemberId || currentUser?.id || currentUser?.username);
+                        return (
+                          <div
+                            key={msg.id}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: isMine ? 'flex-end' : 'flex-start'
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: '11px',
+                                color: '#a1a1aa',
+                                marginBottom: '4px',
+                                padding: '0 4px'
+                              }}
+                            >
+                              {msg.senderName} · {msg.time}
+                            </div>
+                            <div
+                              style={{
+                                maxWidth: '75%',
+                                padding: '10px 14px',
+                                borderRadius: '14px',
+                                background: isMine ? '#1f2430' : '#13161c',
+                                border: `1.5px solid ${lampAccentColor}`,
+                                boxShadow: isMine ? `0 0 12px ${lampGlowColor}` : 'none',
+                                color: '#ffffff',
+                                fontSize: '13.5px',
+                                lineHeight: 1.5,
+                                wordBreak: 'break-word'
+                              }}
+                            >
+                              {msg.text}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={chatEndRef} />
+                  </div>
+
+                  {/* Lower Section inside Card: Borderless Write message input + Send icon */}
+                  <form onSubmit={handleSendChatMessage} className="shiru-msg-input-wrap">
+                    <input
+                      ref={chatInputRef}
+                      type="text"
+                      value={chatMessageInput}
+                      onChange={(e) => setChatMessageInput(e.target.value)}
+                      placeholder="Write message"
+                      className="shiru-msg-input"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Send message"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '11px',
+                        background: '#1a1e26',
+                        border: `1.5px solid ${lampAccentColor}`,
+                        boxShadow: `0 0 12px ${lampGlowColor}`,
+                        color: '#ffffff',
+                        cursor: 'pointer',
+                        flexShrink: 0
+                      }}
+                    >
+                      <Send size={17} color={lampAccentColor} />
+                    </button>
+                  </form>
+                </div>
+
+                {/* Back Button Outside at the Bottom-Left of the Family Chat Card */}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-start',
+                    alignItems: 'center',
+                    marginTop: '16px'
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="shiru-lamp-btn"
+                    onClick={() => setFamilyChatOpen(false)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '10px 18px',
+                      borderRadius: '11px',
+                      background: 'linear-gradient(180deg, #1b1e23 0%, #0b0d10 100%)',
+                      color: '#ffffff',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <ArrowLeft size={16} color={lampAccentColor} />
+                    <span>Back</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!familyChatOpen && activeSection === 'family_registration' && viewMode === 'list' && famRegSuccess && (
+              <div
+                style={{
+                  maxWidth: '640px',
+                  margin: '0 auto 18px auto',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  background: 'linear-gradient(180deg, #1b1e26 0%, #111318 100%)',
+                  border: `1.5px solid ${lampAccentColor}`,
+                  boxShadow: `0 0 18px ${lampGlowColor}`,
+                  color: '#ffffff',
+                  padding: '15px 20px',
+                  borderRadius: '14px'
+                }}
+              >
+                <div
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '10px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                    border: `1px solid ${lampAccentColor}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}
+                >
+                  <Crown size={20} color={lampAccentColor} />
+                </div>
+                <div>
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
+                      color: lampAccentColor,
+                      marginBottom: '2px'
+                    }}
+                  >
+                    Family Admin
+                  </div>
+                  <div style={{ fontSize: '15px', fontWeight: 700, color: '#ffffff' }}>
+                    {famRegSuccess}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {!familyChatOpen && reminders.length > 0 && activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
+              <div style={{ backgroundColor: '#1c1c21', border: `1px solid ${dynamicBorderColor}`, borderRadius: '12px', padding: '14px 18px', marginBottom: '22px', transition: 'border-color 0.7s ease' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ffffff', fontWeight: '700', fontSize: '14px', marginBottom: '6px' }}>
-                  <Bell size={16} color="#ffffff" /> Upcoming Reminders (Next 7 Days)
+                  <Bell size={16} color="var(--accent, #ffffff)" /> Upcoming Reminders (Next 7 Days)
                 </div>
                 {reminders.map((r) => (
                   <div key={r.id} style={{ fontSize: '13px', color: '#e4e4e7' }}>
-                    • <strong>{r.name}</strong> — {r.type} ({r.daysLeft === 0 ? 'Today!' : `In ${r.daysLeft} day(s)`})
+                    - <strong>{r.name}</strong> — {r.type} ({r.daysLeft === 0 ? 'Today!' : `In ${r.daysLeft} day(s)`})
                   </div>
                 ))}
               </div>
             )}
 
-            {isAuthorized && isFamilyCreator && showKeyModal && (
-              <div style={{ backgroundColor: '#1c1c21', border: '1px solid #71717a', borderRadius: '12px', padding: '18px', marginBottom: '22px' }}>
+            {!familyChatOpen && isAuthorized && isFamilyCreator && showKeyModal && (
+              <div style={{ backgroundColor: '#1c1c21', border: `1px solid ${dynamicBorderColor}`, borderRadius: '12px', padding: '18px', marginBottom: '22px', transition: 'border-color 0.7s ease' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <h4 style={{ margin: 0, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <KeyRound size={17} color="#ffffff" /> Change 5-Character Family Secret Key
+                    <KeyRound size={17} color="var(--accent, #ffffff)" /> Change 10-Character Family Secret Key
                   </h4>
                   <button onClick={() => setShowKeyModal(false)} style={{ background: 'none', border: 'none', color: '#d4d4d8', cursor: 'pointer' }}><X size={18} /></button>
                 </div>
                 <form onSubmit={handleUpdateSecretKey} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  <input maxLength={5} type="password" autoComplete="new-password" placeholder="New 5-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #52525b', backgroundColor: '#111114', color: '#ffffff' }} />
-                  <button type="submit" style={{ backgroundColor: '#27272a', color: '#ffffff', border: '1px solid #ffffff', padding: '9px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>Save</button>
-                  {keySavedMsg && <span style={{ color: '#ffffff', fontSize: '13px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}><Check size={16} color="#ffffff" /> Updated!</span>}
+                  <input maxLength={10} type="password" autoComplete="new-password" placeholder="New 10-char key..." value={newSecretKey} onChange={(e) => setNewSecretKey(e.target.value)} style={{ padding: '9px 14px', borderRadius: '8px', border: 'none', outline: 'none', backgroundColor: '#111114', color: '#ffffff' }} />
+                  <button type="submit" style={{ backgroundColor: '#27272a', color: '#ffffff', border: '1px solid var(--accent, #ffffff)', padding: '9px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>Save</button>
+                  {keySavedMsg && <span style={{ color: 'var(--accent, #ffffff)', fontSize: '13px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}><Check size={16} color="var(--accent, #ffffff)" /> Updated!</span>}
                 </form>
               </div>
             )}
 
-            {activeSection === 'home' && viewMode === 'list' && (
+            {!familyChatOpen && activeSection === 'home' && viewMode === 'list' && (
               <HomeFeedPage
                 members={publicDirectoryMembers}
                 onFollowToggle={handleFollowToggle}
@@ -1204,7 +2805,7 @@ export default function App() {
               />
             )}
 
-            {activeSection === 'family_registration' && viewMode === 'list' && (
+            {!familyChatOpen && activeSection === 'family_registration' && viewMode === 'list' && (
               <FamilyRegistrationPage
                 famRegName={famRegName}
                 setFamRegName={setFamRegName}
@@ -1215,10 +2816,12 @@ export default function App() {
                 famAvatarFile={famAvatarFile}
                 setFamAvatarFile={setFamAvatarFile}
                 onSubmit={handleFamilyRegistrationSubmit}
+                onBackHome={() => handleSelectNavSection('home')}
+                onNextMember={() => handleSelectNavSection('member_registration')}
               />
             )}
 
-            {activeSection === 'member_registration' && viewMode === 'list' && (
+            {!familyChatOpen && activeSection === 'member_registration' && viewMode === 'list' && (
               <MemberRegistrationPage
                 congratsData={congratsData}
                 copied={copied}
@@ -1227,245 +2830,591 @@ export default function App() {
                   const nextTag = congratsData?.familyTag || activeFamilyTag;
                   if (nextTag) setActiveFamilyTag(nextTag);
                   setCongratsData(null);
+                  setMemberIdInput('');
+                  setSecretKeyInput('');
                   setActiveSection('enter_family');
                 }}
                 regError={regError}
                 onSubmit={handleMemberRegistrationSubmit}
-                registeredFamilies={registeredFamilies}
                 regForm={regForm}
                 setRegForm={setRegForm}
-                activeFamilyTag={activeFamilyTag}
                 regAvatarFile={regAvatarFile}
                 setRegAvatarFile={setRegAvatarFile}
                 registering={registering}
+                onBackFamilyReg={() => handleSelectNavSection('family_registration')}
+                onNextEnterFamily={() => handleSelectNavSection('enter_family')}
               />
             )}
 
-            {activeSection === 'enter_family' && !isAuthorized && viewMode === 'list' && (
-              <EnterFamilyGatePage
-                savedVaultProfiles={savedVaultProfiles}
-                memberIdInput={memberIdInput}
-                setMemberIdInput={setMemberIdInput}
-                secretKeyInput={secretKeyInput}
-                setSecretKeyInput={setSecretKeyInput}
-                vaultError={vaultError}
-                onClearError={() => setVaultError('')}
-                onSubmit={handleEnterFamilySubmit}
-              />
-            )}
+            {!familyChatOpen && activeSection === 'enter_family' && !isAuthorized && viewMode === 'list' && (() => {
+              const savedCreds = loadUserVaultCredentials(currentUser);
+              const hasSavedCredentials = Boolean(savedCreds.memberId && savedCreds.secretKey);
+              return (
+                <EnterFamilyGatePage
+                  hasSavedCredentials={hasSavedCredentials}
+                  onApplySavedCredentials={() => {
+                    const latestCreds = loadUserVaultCredentials(currentUser);
+                    if (latestCreds.memberId && latestCreds.secretKey) {
+                      setMemberIdInput(latestCreds.memberId);
+                      setSecretKeyInput(latestCreds.secretKey);
+                    }
+                  }}
+                  memberIdInput={memberIdInput}
+                  setMemberIdInput={setMemberIdInput}
+                  secretKeyInput={secretKeyInput}
+                  setSecretKeyInput={setSecretKeyInput}
+                  vaultError={vaultError}
+                  onClearError={() => setVaultError('')}
+                  onSubmit={handleEnterFamilySubmit}
+                  onBackMemberReg={() => handleSelectNavSection('member_registration')}
+                />
+              );
+            })()}
 
-            {activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (
-              <FamilyVaultDashboardPage
-                familyName={familyName}
-                familyAvatarUrl={familyAvatarUrl}
-                onUpdateFamilyName={handleUpdateFamilyName}
-                onUpdateFamilyProfile={handleUpdateFamilyProfile}
-                isFamilyCreator={isFamilyCreator}
-                loggedInMemberId={loggedInMemberId}
-                members={activeFamilyMembers}
-                memories={activeFamilyMemories}
-                onSelectMember={handleOpenMemberProfile}
-                onOpenAddGrandparent={openAddGrandparentPage}
-                onOpenEditOwnProfile={(m) => openEditOwnProfilePage(m, 'list')}
-                showAddMemory={showAddMemory}
-                setShowAddMemory={setShowAddMemory}
-                memoryForm={memoryForm}
-                setMemoryForm={setMemoryForm}
-                setMediaFile={setMediaFile}
-                handleUploadMemory={handleUploadMemory}
-                uploading={uploading}
-                onOpenKeyModal={() => setShowKeyModal(!showKeyModal)}
-                onBackToGate={() => {
-                  setIsAuthorized(false);
-                  setLoggedInMemberId(null);
-                  setIsFamilyCreator(false);
-                  setActiveFamilyTag('');
-                  setSelectedMemberId(null);
-                  setSelectedMemberFallback(null);
-                  setViewMode('list');
-                }}
-              />
-            )}
+            {!familyChatOpen && activeSection === 'enter_family' && isAuthorized && viewMode === 'list' && (() => {
+              const currentFamObj = registeredFamilies.find((f) => f.tag === activeFamilyTag);
+              return (
+                <FamilyVaultDashboardPage
+                  familyName={familyName}
+                  familyAvatarUrl={familyAvatarUrl}
+                  onUpdateFamilyName={handleUpdateFamilyName}
+                  onUpdateFamilyProfile={handleUpdateFamilyProfile}
+                  isFamilyCreator={isFamilyCreator}
+                  familyCreatorUserId={currentFamObj?.creatorUserId || ''}
+                  loggedInMemberId={loggedInMemberId}
+                  members={activeFamilyMembers}
+                  memories={activeFamilyMemories}
+                  onSelectMember={handleOpenMemberProfile}
+                  onOpenAddGrandparent={openAddGrandparentPage}
+                  onOpenEditOwnProfile={(m) => openEditOwnProfilePage(m, 'list')}
+                  showAddMemory={showAddMemory}
+                  setShowAddMemory={setShowAddMemory}
+                  memoryForm={memoryForm}
+                  setMemoryForm={setMemoryForm}
+                  setMediaFile={setMediaFile}
+                  handleUploadMemory={handleUploadMemory}
+                  uploading={uploading}
+                  onOpenKeyModal={() => setShowKeyModal(!showKeyModal)}
+                  onBackToGate={() => {
+                    setIsAuthorized(false);
+                    setLoggedInMemberId(null);
+                    setIsFamilyCreator(false);
+                    setActiveFamilyTag('');
+                    setSecretKeyInput('');
+                    setSelectedMemberId(null);
+                    setSelectedMemberFallback(null);
+                    setViewMode('list');
+                  }}
+                />
+              );
+            })()}
 
-            {isAuthorized && isFamilyCreator && viewMode === 'add_grandparent' && (
-              <div style={{ maxWidth: '720px', margin: '0 auto' }}>
-                <div style={{ backgroundColor: '#1c1c21', border: '1px solid #71717a', borderRadius: '16px', padding: '26px' }}>
-                  <h2 style={{ margin: '0 0 16px 0', fontSize: '22px', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Crown size={22} color="#ffffff" /> Add {grandparentRolePreset} Profile
-                  </h2>
+            {!familyChatOpen && isAuthorized && isFamilyCreator && viewMode === 'add_grandparent' && (() => {
+              const isGrandmother = grandparentRolePreset === 'Grandmother';
+              const roleBadgeLabel = isGrandmother ? 'Grandmother Profile' : 'Grandfather Profile';
+              const lampVars = {
+                '--lamp-accent': lampAccentColor,
+                '--lamp-glow': lampGlowColor
+              };
 
-                  <form onSubmit={handleCreateGrandparent} style={{ display: 'grid', gap: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', backgroundColor: '#111114', padding: '12px', borderRadius: '10px', border: '1px solid #3f3f46' }}>
-                      {avatarFile ? (
-                        <img src={URL.createObjectURL(avatarFile)} alt="Preview" style={{ width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #ffffff' }} />
-                      ) : (
-                        <div style={{ width: '58px', height: '58px', borderRadius: '50%', backgroundColor: '#26262c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Camera size={24} color="#ffffff" /></div>
-                      )}
-                      <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files[0])} style={{ fontSize: '12px', color: '#e4e4e7' }} />
+              return (
+                <div style={{ maxWidth: '720px', margin: '0 auto', ...lampVars }}>
+                  <div
+                    className="shiru-lamp-card"
+                    style={{
+                      background: 'linear-gradient(180deg, #16181d 0%, #0d0f13 100%)',
+                      borderRadius: '16px',
+                      padding: '26px',
+                      transition: 'border-color 0.4s ease, box-shadow 0.4s ease'
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        letterSpacing: '0.08em',
+                        textTransform: 'uppercase',
+                        color: lampAccentColor,
+                        marginBottom: '6px'
+                      }}
+                    >
+                      <span>{roleBadgeLabel}</span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                      <input required placeholder={`${grandparentRolePreset} Name`} value={memberForm.full_name} onChange={(e) => setMemberForm({ ...memberForm, full_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#111114', border: '1px solid #52525b', color: '#ffffff' }} />
-                      <input type="date" value={memberForm.birth_date} onChange={(e) => setMemberForm({ ...memberForm, birth_date: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#111114', border: '1px solid #52525b', color: '#ffffff' }} />
-                    </div>
+                    <h2
+                      style={{
+                        margin: '0 0 16px 0',
+                        fontSize: '22px',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px'
+                      }}
+                    >
+                      <Crown size={22} color={lampAccentColor} /> Add {grandparentRolePreset} Profile
+                    </h2>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                      <input placeholder="Father's Name" value={memberForm.father_name} onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#111114', border: '1px solid #52525b', color: '#ffffff' }} />
-                      <input placeholder="Mother's Name" value={memberForm.mother_name} onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })} style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#111114', border: '1px solid #52525b', color: '#ffffff' }} />
-                    </div>
+                    <form onSubmit={handleCreateGrandparent} style={{ display: 'grid', gap: '14px' }}>
+                      <div
+                        className="shiru-lamp-subbox"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '14px',
+                          backgroundColor: '#111114',
+                          padding: '12px',
+                          borderRadius: '10px',
+                          transition: 'border-color 0.4s ease, box-shadow 0.4s ease'
+                        }}
+                      >
+                        {avatarFile ? (
+                          <img
+                            src={URL.createObjectURL(avatarFile)}
+                            alt="Preview"
+                            className="shiru-lamp-subbox"
+                            style={{
+                              width: '58px',
+                              height: '58px',
+                              borderRadius: '50%',
+                              objectFit: 'cover'
+                            }}
+                          />
+                        ) : (
+                          <div
+                            className="shiru-lamp-subbox"
+                            style={{
+                              width: '58px',
+                              height: '58px',
+                              borderRadius: '50%',
+                              backgroundColor: '#26262c',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                          >
+                            <Camera size={24} color={lampAccentColor} />
+                          </div>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => setAvatarFile(e.target.files[0])}
+                          style={{ fontSize: '12px', color: '#e4e4e7', border: 'none' }}
+                        />
+                      </div>
 
-                    <button disabled={savingMember} type="submit" style={{ backgroundColor: '#27272a', color: '#ffffff', border: '1px solid #ffffff', padding: '12px', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: 'pointer' }}>
-                      {savingMember ? 'Saving...' : `Save ${grandparentRolePreset} Profile`}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                        <input
+                          required
+                          placeholder={`${grandparentRolePreset} Name`}
+                          value={memberForm.full_name}
+                          onChange={(e) => setMemberForm({ ...memberForm, full_name: e.target.value })}
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            outline: 'none',
+                            backgroundColor: '#111114',
+                            color: '#ffffff'
+                          }}
+                        />
+                        <input
+                          type="date"
+                          value={memberForm.birth_date}
+                          onChange={(e) => setMemberForm({ ...memberForm, birth_date: e.target.value })}
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            outline: 'none',
+                            backgroundColor: '#111114',
+                            color: '#ffffff'
+                          }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                        <input
+                          placeholder="Father's Name"
+                          value={memberForm.father_name}
+                          onChange={(e) => setMemberForm({ ...memberForm, father_name: e.target.value })}
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            outline: 'none',
+                            backgroundColor: '#111114',
+                            color: '#ffffff'
+                          }}
+                        />
+                        <input
+                          placeholder="Mother's Name"
+                          value={memberForm.mother_name}
+                          onChange={(e) => setMemberForm({ ...memberForm, mother_name: e.target.value })}
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            outline: 'none',
+                            backgroundColor: '#111114',
+                            color: '#ffffff'
+                          }}
+                        />
+                      </div>
+
+                      <button
+                        disabled={savingMember}
+                        type="submit"
+                        className="shiru-lamp-btn"
+                        style={{
+                          backgroundColor: '#27272a',
+                          color: '#ffffff',
+                          padding: '12px',
+                          borderRadius: '10px',
+                          fontSize: '15px',
+                          fontWeight: '800',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {savingMember ? 'Saving...' : `Save ${grandparentRolePreset} Profile`}
+                      </button>
+                    </form>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'flex-start',
+                      alignItems: 'center',
+                      marginTop: '16px'
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="shiru-lamp-btn"
+                      onClick={() => {
+                        setAvatarFile(null);
+                        setViewMode('list');
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '10px 18px',
+                        borderRadius: '11px',
+                        background: 'linear-gradient(180deg, #1b1e23 0%, #0b0d10 100%)',
+                        color: '#ffffff',
+                        fontSize: '13.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <ArrowLeft size={16} color={lampAccentColor} />
+                      <span>Back</span>
                     </button>
-                  </form>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {!familyChatOpen && viewMode === 'details' && selectedMember && (
+              <div
+                className="shiru-lamp-card"
+                style={{
+                  '--lamp-accent': lampAccentColor,
+                  '--lamp-glow': lampGlowColor,
+                  maxWidth: '920px',
+                  margin: '0 auto',
+                  background: 'linear-gradient(180deg, #16181d 0%, #0d0f13 100%)',
+                  borderRadius: '18px',
+                  padding: '22px',
+                  transition: 'border-color 0.4s ease, box-shadow 0.4s ease'
+                }}
+              >
+                <MemberProfilePage
+                  selectedMember={selectedMember}
+                  selectedIsGolden={selectedIsGolden}
+                  isAuthorized={isAuthorized}
+                  canEditMember={canEditMember}
+                  onEditMember={(m) => openEditOwnProfilePage(m, 'details')}
+                  showPicturesPanel={showPicturesPanel}
+                  setShowPicturesPanel={setShowPicturesPanel}
+                  memberPhotos={memberPhotos}
+                  selectedMemberDates={selectedMemberDates}
+                />
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-start',
+                    alignItems: 'center',
+                    marginTop: '20px',
+                    paddingTop: '14px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.1)'
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="shiru-lamp-btn"
+                    onClick={() => {
+                      setSelectedMemberId(null);
+                      setSelectedMemberFallback(null);
+                      setViewMode('list');
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '10px 18px',
+                      borderRadius: '11px',
+                      background: 'linear-gradient(180deg, #1b1e23 0%, #0b0d10 100%)',
+                      color: '#ffffff',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      transition: 'border-color 0.4s ease, box-shadow 0.4s ease, transform 0.15s ease'
+                    }}
+                  >
+                    <ArrowLeft size={16} color={lampAccentColor} />
+                    <span>Back</span>
+                  </button>
                 </div>
               </div>
             )}
 
-            {viewMode === 'details' && selectedMember && (
-              <MemberProfilePage
-                selectedMember={selectedMember}
-                selectedIsGolden={selectedIsGolden}
-                isAuthorized={isAuthorized}
-                canEditMember={canEditMember}
-                onEditMember={(m) => openEditOwnProfilePage(m, 'details')}
-                showPicturesPanel={showPicturesPanel}
-                setShowPicturesPanel={setShowPicturesPanel}
-                memberPhotos={memberPhotos}
-                selectedMemberDates={selectedMemberDates}
-              />
+            {!familyChatOpen && isAuthorized && viewMode === 'edit_profile' && selectedMember && canEditMember(selectedMember) && (
+              <div
+                className="shiru-lamp-card"
+                style={{
+                  '--lamp-accent': lampAccentColor,
+                  '--lamp-glow': lampGlowColor,
+                  maxWidth: '820px',
+                  margin: '0 auto',
+                  background: 'linear-gradient(180deg, #16181d 0%, #0d0f13 100%)',
+                  borderRadius: '18px',
+                  padding: '22px',
+                  transition: 'border-color 0.4s ease, box-shadow 0.4s ease'
+                }}
+              >
+                <EditProfilePage
+                  selectedMember={selectedMember}
+                  selectedIsGolden={selectedIsGolden}
+                  editSavedNotice={editSavedNotice}
+                  onSaveOwnProfile={handleSaveOwnProfile}
+                  memberForm={memberForm}
+                  setMemberForm={setMemberForm}
+                  avatarFile={avatarFile}
+                  setAvatarFile={setAvatarFile}
+                  specialDatesList={specialDatesList}
+                  setSpecialDatesList={setSpecialDatesList}
+                  toggleChoiceValue={toggleChoiceValue}
+                  colourChoices={COLOUR_CHOICES}
+                  foodChoices={FOOD_CHOICES}
+                  dressChoices={DRESS_CHOICES}
+                  savingMember={savingMember}
+                  memberPhotos={memberPhotos}
+                  showAddMemory={showAddMemory}
+                  setShowAddMemory={setShowAddMemory}
+                  onUploadMemory={handleUploadMemory}
+                  memoryForm={memoryForm}
+                  setMemoryForm={setMemoryForm}
+                  setMediaFile={setMediaFile}
+                  uploading={uploading}
+                />
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-start',
+                    alignItems: 'center',
+                    marginTop: '20px',
+                    paddingTop: '14px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.1)'
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="shiru-lamp-btn"
+                    onClick={async () => {
+                      setEditSavedNotice('');
+                      await fetchData();
+                      setViewMode('details');
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '10px 18px',
+                      borderRadius: '11px',
+                      background: 'linear-gradient(180deg, #1b1e23 0%, #0b0d10 100%)',
+                      color: '#ffffff',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      transition: 'border-color 0.4s ease, box-shadow 0.4s ease, transform 0.15s ease'
+                    }}
+                  >
+                    <ArrowLeft size={16} color={lampAccentColor} />
+                    <span>Back</span>
+                  </button>
+                </div>
+              </div>
             )}
 
-            {isAuthorized && viewMode === 'edit_profile' && selectedMember && canEditMember(selectedMember) && (
-              <EditProfilePage
-                selectedMember={selectedMember}
-                selectedIsGolden={selectedIsGolden}
-                editSavedNotice={editSavedNotice}
-                onSaveOwnProfile={handleSaveOwnProfile}
-                memberForm={memberForm}
-                setMemberForm={setMemberForm}
-                avatarFile={avatarFile}
-                setAvatarFile={setAvatarFile}
-                specialDatesList={specialDatesList}
-                setSpecialDatesList={setSpecialDatesList}
-                toggleChoiceValue={toggleChoiceValue}
-                colourChoices={COLOUR_CHOICES}
-                foodChoices={FOOD_CHOICES}
-                dressChoices={DRESS_CHOICES}
-                savingMember={savingMember}
-                memberPhotos={memberPhotos}
-                showAddMemory={showAddMemory}
-                setShowAddMemory={setShowAddMemory}
-                onUploadMemory={handleUploadMemory}
-                memoryForm={memoryForm}
-                setMemoryForm={setMemoryForm}
-                setMediaFile={setMediaFile}
-                uploading={uploading}
-              />
-            )}
-
-            {activeSection === 'about' && (
+            {!familyChatOpen && activeSection === 'settings' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#ffffff' }}>About Family Vault</h2>
+                <h2 style={{ marginTop: 0, color: '#ffffff' }}>SHIRU Settings</h2>
                 <p>
-                  <strong>Family Vault</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with secret-key access control and strict family isolation.
+                  <strong>Account:</strong> {resolvedDisplayName} (@{currentUser.username})
+                </p>
+                <p>
+                  <strong>Active Family:</strong> {isAuthorized ? familyName : 'Not entered'}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '18px' }}>
+                  {isAuthorized && isFamilyCreator && (
+                    <button
+                      type="button"
+                      onClick={() => setShowKeyModal((prev) => !prev)}
+                      style={{
+                        backgroundColor: '#27272a',
+                        color: '#ffffff',
+                        border: '1px solid var(--accent, #ffffff)',
+                        padding: '10px 16px',
+                        borderRadius: '10px',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Change Family Secret Key
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSignOutAction}
+                    style={{
+                      backgroundColor: '#18181b',
+                      color: '#ffffff',
+                      border: '1px solid #52525b',
+                      padding: '10px 16px',
+                      borderRadius: '10px',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!familyChatOpen && activeSection === 'about' && (
+              <div className="fv-legal-card">
+                <h2 style={{ marginTop: 0, color: '#ffffff' }}>About SHIRU</h2>
+                <p>
+                  <strong>SHIRU</strong> (&quot;Keep your family in your heart&quot;) preserves family details, special dates, favourites, and pictures with secret-key access control and strict family isolation.
                 </p>
               </div>
             )}
 
-            {activeSection === 'mission' && (
+            {!familyChatOpen && activeSection === 'mission' && (
               <div className="fv-legal-card">
                 <h2 style={{ marginTop: 0, color: '#ffffff' }}>Our Mission</h2>
                 <p>
-                  Our mission is to give families a calm, private, and reliable space to keep family stories and milestones together without public social clutter.
+                  Our mission in <strong>SHIRU</strong> is to give families a calm, private, and reliable space to keep family stories and milestones together without public social clutter.
                 </p>
               </div>
             )}
 
-            {activeSection === 'privacy' && (
+            {!familyChatOpen && activeSection === 'privacy' && (
               <div className="fv-legal-card">
                 <h2 style={{ marginTop: 0, color: '#ffffff', marginBottom: '6px' }}>Privacy Policy</h2>
                 <div style={{ fontSize: '12.5px', color: '#a1a1aa', marginBottom: '18px' }}>
-                  Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
+                  Last updated: December 16, 2026 &nbsp;|&nbsp; Contact: support@shiru.app
                 </div>
 
                 <h3 style={{ color: '#ffffff', fontSize: '16px', marginTop: '12px' }}>1. Information We Collect</h3>
                 <ul>
-                  <li><strong>Account &amp; Profile Details:</strong> Full name, username/identifier, relation, birth or special dates, favourite colour/food/dress, and profile or family photos you add.</li>
+                  <li><strong>Account &amp; Profile Details:</strong> Full name, username/identifier, relation, birth or special dates, favourite colour/food/dress, and profile or family photos you add (encrypted client-side before database storage).</li>
                   <li><strong>Vault &amp; Memory Content:</strong> Family names, generated member IDs, and photos or videos uploaded to memories.</li>
                   <li><strong>Local Browser Data:</strong> Session state and saved vault login details stored locally in your browser.</li>
                 </ul>
 
                 <h3 style={{ color: '#ffffff', fontSize: '16px', marginTop: '14px' }}>2. Why We Collect It</h3>
                 <ul>
-                  <li>To run family vaults, verify family access, display profiles to authorized family members (or public directory entries only when marked public), and show upcoming reminders.</li>
+                  <li>To run private family spaces on SHIRU, verify family access, display profiles to authorized family members (or public directory entries only when marked public), and show upcoming reminders.</li>
                 </ul>
 
                 <h3 style={{ color: '#ffffff', fontSize: '16px', marginTop: '14px' }}>3. Where Data Is Stored &amp; Who Can See It</h3>
                 <ul>
-                  <li><strong>Database &amp; Media Storage (Supabase):</strong> Records and uploaded media are stored on Supabase with Row Level Security (RLS) enabled.</li>
+                  <li><strong>Database &amp; Media Storage (Supabase):</strong> Records are end-to-end encrypted in the browser and stored on Supabase with Row Level Security (RLS) enabled.</li>
                   <li><strong>Access Scope:</strong> Private family data is restricted to members of that family; only profiles explicitly toggled as public appear in the public feed.</li>
                 </ul>
 
                 <h3 style={{ color: '#ffffff', fontSize: '16px', marginTop: '14px' }}>4. Data Deletion &amp; Contact</h3>
                 <ul>
-                  <li>You can edit your profile details or email <strong>support@familyvault.app</strong> to request data deletion or raise a privacy concern.</li>
+                  <li>You can edit your profile details or email <strong>support@shiru.app</strong> to request data deletion or raise a privacy concern.</li>
                 </ul>
               </div>
             )}
 
-            {activeSection === 'terms' && (
+            {!familyChatOpen && activeSection === 'terms' && (
               <div className="fv-legal-card">
                 <h2 style={{ marginTop: 0, color: '#ffffff', marginBottom: '6px' }}>Terms and Conditions</h2>
                 <div style={{ fontSize: '12.5px', color: '#a1a1aa', marginBottom: '18px' }}>
-                  Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
+                  Last updated: December 16, 2026 &nbsp;|&nbsp; Contact: support@shiru.app
                 </div>
 
                 <ul>
-                  <li><strong>No Secret Key Recovery Warning:</strong> Family Secret Keys are hashed in the browser using PBKDF2-SHA256 before storage. <strong>No administrator or developer can view or recover a lost Secret Key.</strong> If you lose your Secret Key, vault access cannot be restored—please save a backup safely.</li>
-                  <li><strong>Single Creator Ownership:</strong> Each family is created once by its creator account; members register with the shared Secret Key to receive a Member ID.</li>
+                  <li><strong>No Secret Key Recovery Warning:</strong> Family Secret Keys are hashed in the browser using PBKDF2-SHA256 and used to encrypt profile details before storage. <strong>No administrator or developer can view or recover a lost Secret Key.</strong> If you lose your Secret Key, vault access cannot be restored—please save a backup safely.</li>
+                  <li><strong>Single Creator Ownership:</strong> Each family on SHIRU is created once by its creator account; members register with the shared Secret Key to receive a Member ID.</li>
                   <li><strong>User Responsibility:</strong> You must only upload photos, dates, and information you have the right to share.</li>
                 </ul>
               </div>
             )}
 
-            {activeSection === 'concern' && (
+            {!familyChatOpen && activeSection === 'concern' && (
               <div className="fv-legal-card">
-                <h2 style={{ marginTop: 0, color: '#ffffff' }}>Our Family Concern &amp; Safety Promise</h2>
+                <h2 style={{ marginTop: 0, color: '#ffffff' }}>SHIRU Family Concern &amp; Safety Promise</h2>
                 <p>
-                  Your family data and Secret Keys remain protected—secret keys are hashed before storage and cannot be recovered by administrators, so keep a backup of your key and contact <strong>support@familyvault.app</strong> if you need assistance.
+                  Your family data and Secret Keys remain protected on <strong>SHIRU</strong>—secret keys are hashed and personal fields are encrypted before storage so they cannot be read or recovered by administrators. Keep a backup of your key and contact <strong>support@shiru.app</strong> if you need assistance.
                 </p>
               </div>
             )}
 
-            {activeSection === 'cookie_policy' && (
+            {!familyChatOpen && activeSection === 'cookie_policy' && (
               <div className="fv-legal-card">
                 <h2 style={{ marginTop: 0, color: '#ffffff', marginBottom: '6px' }}>Cookie Policy</h2>
                 <div style={{ fontSize: '12.5px', color: '#a1a1aa', marginBottom: '18px' }}>
-                  Last updated: December 11, 2026 &nbsp;|&nbsp; Contact: support@familyvault.app
+                  Last updated: December 16, 2026 &nbsp;|&nbsp; Contact: support@shiru.app
                 </div>
                 <p>
-                  <strong>Family Vault</strong> uses essential browser storage (such as <code>localStorage</code>) to keep your session active, preserve your active view state across page refreshes, and remember saved vault credentials for convenience.
+                  <strong>SHIRU</strong> uses essential browser storage (such as <code>localStorage</code>) to keep your session active, preserve your active view state across page refreshes, and remember saved vault credentials for convenience.
                 </p>
                 <ul>
                   <li><strong>Essential Session Storage:</strong> Stores your active login session and navigation state across refreshes.</li>
                   <li><strong>Vault Profile Convenience:</strong> Remembers your Member ID, family tag, and vault profile shortcuts per account on your device.</li>
                   <li><strong>No Ads or Third-Party Trackers:</strong> We do not use advertising cookies or cross-site tracking pixels.</li>
-                  <li><strong>Managing Browser Storage:</strong> You can clear browser storage anytime in your browser settings or sign out from the sidebar.</li>
+                  <li><strong>Managing Browser Storage:</strong> You can clear browser storage anytime in your browser settings or sign out from the menu.</li>
                 </ul>
               </div>
             )}
           </div>
 
-          <Footer
-            onNavigateSection={(sec) => {
-              setActiveSection(sec);
-              setSelectedMemberId(null);
-              setSelectedMemberFallback(null);
-              setViewMode('list');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <div className="shiru-footer-clean">
+            <Footer
+              onNavigateSection={(sec) => {
+                setFamilyChatOpen(false);
+                setActiveSection(sec);
+                setSelectedMemberId(null);
+                setSelectedMemberFallback(null);
+                setViewMode('list');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </div>
         </main>
       </div>
     </>
